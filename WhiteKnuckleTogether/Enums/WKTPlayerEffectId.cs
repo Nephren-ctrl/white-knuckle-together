@@ -23,7 +23,12 @@ namespace WhiteKnuckleTogether {
         /// over a frame: the vector, from a creature (weakened by knockback resistance) with the flag.
         /// </summary>
         AddForce,
-        /// <summary>A recycler on the host took an item the player dropped: the amount of roaches it pays (see <see cref="WKTRecyclers"/>).</summary>
-        AddRoaches
+        /// <summary>
+        /// A recycler on the host took an item the player dropped: the amount of roaches it pays before the player's own
+        /// deposit buff, which their machine adds (see <see cref="WKTRecyclers"/>).
+        /// </summary>
+        AddRoaches,
+        DropHang,
+        SetDirectionalForce
     }
 }

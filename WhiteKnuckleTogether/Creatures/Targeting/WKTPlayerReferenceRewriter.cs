@@ -131,8 +131,10 @@ namespace WhiteKnuckleTogether {
                 Add(type, nameof(GameEntity.IsDead), Type.EmptyTypes, nameof(WKTTargets.IsDeadOf));
                 Add(type, nameof(GameEntity.SetGrappled), grappled, nameof(WKTTargets.SetGrappledVia));
                 Add(type, nameof(GameEntity.AddForce), new[] { typeof(Vector3), typeof(string) }, nameof(WKTTargets.AddForceVia));
+                Add(type, nameof(GameEntity.SetDirectionalForce), new[] { typeof(Vector3) }, nameof(WKTTargets.SetDirectionalForceVia));
             }
             var player = typeof(ENT_Player);
+            Add(player, nameof(ENT_Player.DropHang), new[] { typeof(float), typeof(float), typeof(bool), typeof(string), typeof(bool) }, nameof(WKTTargets.DropHang));
             Add(player, nameof(ENT_Player.IsHanging), Type.EmptyTypes, nameof(WKTTargets.IsHanging));
             Add(player, nameof(ENT_Player.HasPerk), new[] { typeof(string) }, nameof(WKTTargets.HasPerkOf));
             Add(player, nameof(ENT_Player.GetCurrentFallDistance), Type.EmptyTypes, nameof(WKTTargets.GetCurrentFallDistance));

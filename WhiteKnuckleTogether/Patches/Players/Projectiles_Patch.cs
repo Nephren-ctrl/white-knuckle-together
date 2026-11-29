@@ -103,6 +103,40 @@ namespace WhiteKnuckleTogether {
             WKTWorldSync.Instance is not { IsHost: true } || WKTPlayerShots.IsCosmetic(__instance) || !WKTPlayerProxy.IsProxyCollider(__0.collider);
     }
 
+    /// <summary>
+    /// Throwing scissors (since v0.70) flies them as a boomerang that comes back to the thrower's bag. Everyone else is shown
+    /// the throw (see <see cref="WKTPlayerShots"/>), and the drop the game makes to hide the thrown scissors stays the
+    /// thrower's own: shared, it left a pair anyone could take while the thrower got theirs back.
+    /// </summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(HandItem_Scissors), nameof(HandItem_Scissors.Throw))]
+    internal sealed class ScissorsThrow_Patch {
+        [UsedImplicitly]
+        private static void Prefix(HandItem_Scissors __instance) {
+            if (WKTWorldSync.Instance != null)
+                WKTPlayerShots.Throwing = __instance;
+        }
+
+        [UsedImplicitly]
+        private static void Finalizer() => WKTPlayerShots.Throwing = null;
+    }
+
+    /// <summary>See <see cref="ScissorsThrow_Patch"/>.</summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile), nameof(Projectile.CreateAndShootProjectile))]
+    internal sealed class ScissorsThrowShot_Patch {
+        [UsedImplicitly]
+        private static void Postfix(Projectile __result) {
+            if (WKTPlayerShots.Throwing is { } scissors)
+                WKTWorldSync.Instance?.PlayerShots.OnLocalShot(scissors, __result);
+        }
+    }
+
+    /// <summary>Another player's boomerang shown here flies back to them, never into the local player's bag.</summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile_Boomerang), "ReturnUpdate")]
+    internal sealed class CosmeticBoomerangReturn_Patch {
+        [UsedImplicitly]
+        private static bool Prefix(Projectile_Boomerang __instance) => WKTPlayerShots.BeforeBoomerangReturn(__instance);
+    }
+
     /// <summary>The local player firing a hand item shows the shot to everyone else.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class PlayerShot_Patch {

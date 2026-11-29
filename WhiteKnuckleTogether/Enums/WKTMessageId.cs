@@ -447,6 +447,16 @@ namespace WhiteKnuckleTogether {
         /// Client to host and host to everyone else, reliable: a stuck prop came loose where it is simulated (see
         /// <see cref="WKTAuthoritySync.OnLocalUnstick"/>). Payload: entity handle.
         /// </summary>
-        PropUnstuck = 124
+        PropUnstuck = 124,
+        /// <summary>
+        /// Client to host and host to everyone else, reliable: a gantry reached its battery stage's spot where it is simulated
+        /// (see <see cref="WKTGantryFights"/>). Payload: entity handle, stage.
+        /// </summary>
+        GantryReach = 125,
+        /// <summary>
+        /// Host to everyone, unreliable, ten times a second: every running death wall in a level (see <see cref="WKTDeathwalls"/>).
+        /// Payload: count, then per wall its content key, path point index and wire position.
+        /// </summary>
+        DeathwallStates = 126
     }
 }

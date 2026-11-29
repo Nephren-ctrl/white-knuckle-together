@@ -33,7 +33,7 @@ namespace WhiteKnuckleTogether {
 
         [UsedImplicitly]
         private static void Postfix(Item? item) {
-            if (item != null)
+            if (item != null && WKTPlayerShots.Throwing == null)
                 WKTWorldSync.Instance?.OnLocalDrop(item);
         }
     }
@@ -59,6 +59,42 @@ namespace WhiteKnuckleTogether {
                 if (parent.GetChild(i).TryGetComponent<Item_Object>(out var itemObject))
                     sync.OnLocalSpawnedItem(itemObject);
             }
+        }
+    }
+
+    /// <summary>
+    /// A client printing at an item printer prints on its machine alone; what it printed (the items, and maybe a note) is
+    /// handed to the host like a drop so everyone sees it, and the printer has one print less for everyone.
+    /// </summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_ItemPrinter), nameof(ENV_ItemPrinter.CreateItem))]
+    internal sealed class ItemPrinterCreate_Patch {
+        [UsedImplicitly]
+        private static void Prefix(ENV_ItemPrinter __instance, out int __state) {
+            var spawn = __instance.itemSpawn;
+            __state = WKTWorldSync.Instance != null && !WKTWorldSync.Instance.IsHost && spawn != null ? spawn.childCount : -1;
+        }
+
+        [UsedImplicitly]
+        private static void Postfix(ENV_ItemPrinter __instance, int __state) {
+            var sync = WKTWorldSync.Instance;
+            var spawn = __instance.itemSpawn;
+            if (__state < 0 || sync == null || spawn == null) return;
+            for (var i = __state; i < spawn.childCount; i++) {
+                if (spawn.GetChild(i).TryGetComponent<Item_Object>(out var itemObject))
+                    sync.OnLocalSpawnedItem(itemObject);
+            }
+        }
+    }
+
+
+    /// <summary>See <see cref="ItemPrinterCreate_Patch"/>.</summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(App_ItemPrinter), nameof(App_ItemPrinter.OnPurchaseUpgrade))]
+    internal sealed class ItemPrinterPrint_Patch {
+        [UsedImplicitly]
+        private static void Postfix(App_ItemPrinter __instance) {
+            var printer = __instance.GetItemPrinter();
+            if (printer != null)
+                WKTWorldSync.Instance?.Hazards.OnPrinterPrint(printer);
         }
     }
 

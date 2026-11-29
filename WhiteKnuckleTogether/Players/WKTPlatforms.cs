@@ -115,11 +115,18 @@ namespace WhiteKnuckleTogether {
                 if (parent != null) return parent;
             }
             foreach (var hand in player.hands) {
-                if (hand != null && hand.IsHanging() && hand.handhold != null)
+                if (hand != null && IsOnHandhold(hand))
                     return hand.handhold.transform;
             }
             return null;
         }
+
+        /// <summary>
+        /// Whether a hand hangs from a handhold. Since v0.70 a held clickable with a handhold on it (a lever's grip) hangs the
+        /// hand from that handhold while the hand only counts as holding.
+        /// </summary>
+        public static bool IsOnHandhold(ENT_Player.Hand hand) =>
+            hand.handhold != null && (hand.IsHanging() || hand.interactState == ENT_Player.InteractType.hold);
 
         /// <summary>
         /// The path down from the keyed level holding <paramref name="platform"/>, or from the Hadal Diver, if it is shallow

@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using JetBrains.Annotations;
+using UnityEngine;
 
 namespace WhiteKnuckleTogether {
     /// <summary>
@@ -103,5 +104,26 @@ namespace WhiteKnuckleTogether {
 
         [UsedImplicitly]
         private static void Postfix(DEN_DeathFloor __instance) => WKTGooSync.ApplyOnClient(__instance);
+    }
+
+    /// <summary>
+    /// A zone that speeds up or slows down the goo while its player is in it (the Core's production halls) does so on the
+    /// host, whose goo is everyone's, while any living player is in it.
+    /// </summary>
+    [HarmonyPatch(typeof(UT_GooSpeedZone), "IsPlayerInZone")]
+    internal sealed class GooSpeedZone_Patch {
+        [UsedImplicitly]
+        private static void Postfix(UT_GooSpeedZone __instance, ref bool __result) {
+            if (__result || WKTWorldSync.Instance is not { IsHost: true }) return;
+            Span<Vector3> positions = stackalloc Vector3[WKTLobbyConsts.MAX_PLAYERS + 1];
+            var count = WKTGatherCheck.LivingPositions(positions);
+            var bounds = new Bounds(Vector3.zero, __instance.size);
+            var transform = __instance.transform;
+            for (var i = 0; i < count; i++) {
+                if (!bounds.Contains(transform.InverseTransformPoint(positions[i]))) continue;
+                __result = true;
+                return;
+            }
+        }
     }
 }

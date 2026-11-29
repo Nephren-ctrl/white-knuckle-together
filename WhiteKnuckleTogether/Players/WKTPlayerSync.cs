@@ -209,7 +209,7 @@ namespace WhiteKnuckleTogether {
             }
             var position = hand.GetHoldWorldPosition();
             position.y -= worldOffset;
-            return new WKTHandPose(WKTHandPose.IsValid(position), position, stamina, hand.IsHanging());
+            return new WKTHandPose(WKTHandPose.IsValid(position), position, stamina, hand.IsHanging() || WKTPlatforms.IsOnHandhold(hand));
         }
 
         /// <summary>

@@ -46,17 +46,42 @@ namespace WhiteKnuckleTogether {
         private static void Postfix(CL_Handhold __instance, float amount) => WKTWorldSync.Instance?.Pitons.OnLocalHammer(__instance, amount);
     }
 
-    /// <summary>A shared piton the local player takes back out of the wall is gone for everyone.</summary>
+    /// <summary>
+    /// A shared piton the local player takes back out of the wall is gone for everyone. Any other world handhold that gives
+    /// an item once (the gantry's fuel cells) gives it to whoever reaches the host first (see <see cref="WKTHazardSync"/>).
+    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(HandholdModule_GrantItemOnRelease), nameof(HandholdModule_GrantItemOnRelease.GiveItem))]
     internal sealed class PitonTake_Patch {
         private static readonly AccessTools.FieldRef<HandholdModule, CL_Handhold> s_handhold = AccessTools.FieldRefAccess<HandholdModule, CL_Handhold>("handhold");
+        private static readonly AccessTools.FieldRef<HandholdModule_GrantItemOnRelease, bool> s_released =
+            AccessTools.FieldRefAccess<HandholdModule_GrantItemOnRelease, bool>("hasReleased");
+        private static readonly AccessTools.FieldRef<HandholdModule_GrantItemOnRelease, bool> s_destroyed =
+            AccessTools.FieldRefAccess<HandholdModule_GrantItemOnRelease, bool>("hasDestroyed");
 
         [UsedImplicitly]
-        private static void Prefix(HandholdModule_GrantItemOnRelease __instance) {
-            if (WKTWorldSync.Instance == null || !__instance.destroyOnRelease) return;
+        private static bool Prefix(HandholdModule_GrantItemOnRelease __instance, ENT_Player p, ENT_Player.Hand hand, out CL_Handhold? __state) {
+            __state = null;
+            var sync = WKTWorldSync.Instance;
+            if (sync == null || s_released(__instance) || s_destroyed(__instance)) return true;
             var handhold = s_handhold(__instance);
-            if (handhold != null && handhold.TryGetComponent<WKTPlacedPiton>(out var marker))
-                marker.Taken = true;
+            if (handhold == null) return true;
+            if (handhold.TryGetComponent<WKTPlacedPiton>(out var marker)) {
+                if (__instance.destroyOnRelease)
+                    marker.Taken = true;
+                return true;
+            }
+            if (!WKTHazardSync.GivesOnce(__instance)) return true;
+            if (!sync.Hazards.BeforeGiveItem(__instance, handhold, p, hand)) return false;
+            // The host tells everyone it took it; a client's take was told by the host as it said so.
+            if (sync.IsHost)
+                __state = handhold;
+            return true;
+        }
+
+        [UsedImplicitly]
+        private static void Postfix(CL_Handhold? __state) {
+            if (__state != null)
+                WKTWorldSync.Instance?.Hazards.OnHandholdTaken(__state);
         }
     }
 }

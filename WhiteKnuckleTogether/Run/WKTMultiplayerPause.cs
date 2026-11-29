@@ -95,7 +95,14 @@ namespace WhiteKnuckleTogether {
                 ClearVector(vector);
         }
 
+        /// <summary>
+        /// Whether this frame's look input was cleared. A controller's gyro (since v0.70) turns the view from outside the
+        /// game's inputs, after they update, so it is cleared then too (see <c>InputManagerGyro_Patch</c>).
+        /// </summary>
+        public static bool IsLookCleared { get; set; }
+
         private static void ClearVector(InputManager.VectorInput vector) {
+            IsLookCleared = true;
             vector.vector = Vector2.zero;
             vector.axis = 0f;
             vector.Pressed = vector.Down = vector.Up = false;

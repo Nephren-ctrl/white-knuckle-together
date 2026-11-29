@@ -80,6 +80,14 @@ namespace WhiteKnuckleTogether {
         /// shuts behind whoever climbs into the shaft, as before the Teeth.</item>
         /// <item>The Rotten Duct's way out, whose prison doors lock behind whoever walks on past them.</item>
         /// <item>The Hadal Diver's safe area, whose door shuts for good behind whoever walks on past it.</item>
+        /// <item>The Nest's escape down to the Core: the hall door shuts ahead of whoever walks down the hall, the side door and
+        /// the cut-off mass behind whoever goes on, and the elevator cab drops (walling off its shaft) as soon as someone
+        /// steps in.</item>
+        /// <item>The Core's safe area, whose two airlock levers each shut the airlock's way in for good.</item>
+        /// <item>The way into the Core's interrupt, whose back doors shut behind whoever walks in, and whose mass speeds up once
+        /// someone reaches the bottom.</item>
+        /// <item>The Core's outro airlock, whose lever shuts the way in for good, and whose mass starts as someone walks in.</item>
+        /// <item>The Core's endless break room, whose bulkhead shuts behind whoever walks in.</item>
         /// </list>
         /// <c>Event</c>, when set, is the only event of the input that waits. <c>Below</c> is how many meters under a zone's box
         /// still count as in it. The shaft's box floats about 11 m above its floor (the game shuts the door once someone climbs
@@ -102,7 +110,18 @@ namespace WhiteKnuckleTogether {
             ("Campaign_Interlude_Chute_To_Habitation", "Entities/Seal Door/Door Seal", null, true, CHUTE_SEAL_ZONE_BELOW, null, false),
             ("Campaign_Interlude_Chute_To_Habitation", "Entities/Trigger-EnterShaft", null, true, SHAFT_ZONE_BELOW, null, false),
             ("Campaign_Interlude_Duct_To_Abyss", "Scripting/Trigger - Lock and Despawn Remains", null, true, 0f, null, false),
-            ("Campaign_Interlude_Diver_To_Nest_SafeArea", "ENV_Hunter_StopperDoor/Close Trigger", null, true, 0f, null, false)
+            ("Campaign_Interlude_Diver_To_Nest_SafeArea", "ENV_Hunter_StopperDoor/Close Trigger", null, true, 0f, null, false),
+            ("M5_Nest_EndEscape_01", "Entities/Denizens/Mass/Hall/Trigger_Hall_DoorClose", null, true, 0f, null, false),
+            ("M5_Nest_EndEscape_01", "Entities/Denizens/Mass/Hall/Trigger_Hall_02", null, true, 0f, null, false),
+            ("M5_Nest_EndEscape_01", "M5_Nest_EndEscape_01/Level_GEO_Root/L_Akiravator_01/Trigger -Elevator", null, true, 0f, null, false),
+            ("Campaign_Interlude_Nest_To_Core_01_SafeArea", "Scripting/Levers/Prop_Lever_01_Flip", null, false, 0f, null, false),
+            ("M6_Core_Interrupt_Intro_01", "Scripting/Trigger - Mass Remover", null, true, 0f, null, false),
+            ("M6_Core_Interrupt_Intro_01", "Scripting/Trigger - Player Enter", null, true, 0f, null, false),
+            ("M6_Core_Interrupt_Intro_01", "Scripting/Trigger - Mass Speedup", null, true, 0f, null, false),
+            ("M6_Core_Outro_Start_01", "Entities/Props/Prop_Lever_01_Flip", null, false, 0f, null, false),
+            ("M6_Core_Outro_Start_01", "Scripting/Trigger_Deathwall_Activator", null, true, 0f, null, false),
+            ("M6_Core_Outro_Start_01", "Scripting/Trigger_Deathwall_Activator.01", null, true, 0f, null, false),
+            ("M6_Core_Endless_Break_01", "Scripting/Trigger - DoorClose", null, true, 0f, null, false)
         };
 
         /// <summary>
@@ -315,6 +334,14 @@ namespace WhiteKnuckleTogether {
                     inside++;
             }
             return living > 0 && inside >= living;
+        }
+
+        /// <summary>Whether any living remote player is inside <paramref name="box"/>.</summary>
+        public static bool AnyRemoteInZone(BoxCollider box) {
+            for (var i = 0; i < WKTPlayerPositions.RemoteCount; i++) {
+                if (!WKTPlayerPositions.IsRemoteDead(i) && IsInZone(box, WKTPlayerPositions.GetRemotePosition(i))) return true;
+            }
+            return false;
         }
 
         /// <summary>

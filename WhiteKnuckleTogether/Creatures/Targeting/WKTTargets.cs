@@ -27,6 +27,8 @@ namespace WhiteKnuckleTogether {
         private const float c_buck_drop_cooldown = 0.3f;
         /// <summary>A push source the player's knockback resistance weakens, as <c>ENT_Player.AddForce</c> checks.</summary>
         private const string c_resisted_source = "denizen";
+        /// <summary>The buff a recycler multiplies its payout by (<c>ENV_Recycler.WaitToAddRoaches</c>).</summary>
+        private const string c_deposit_buff = "addRoachDepositMult";
         /// <summary>The Teeth's damage type, whose killing bite <c>ENT_Player.Damage</c> leaves to the Teeth.</summary>
         private const string c_teeth_damage = "teeth";
         private static readonly Dictionary<int, Assignment> s_assignments = new(256);
@@ -229,6 +231,26 @@ namespace WhiteKnuckleTogether {
             entity.AddForce(v, source);
         }
 
+        public static void SetDirectionalForceVia(GameEntity entity, Vector3 v, Component? self) {
+            if (entity is WKTPlayerProxy proxy || (TryGetRemote(self, out proxy) && IsLocalPlayer(entity))) {
+                if (self != null && !WKTAttackModules.IsClientDecided(self))
+                    SendEffect(proxy!.PlayerId, new WKTPlayerEffect(WKTPlayerEffectId.SetDirectionalForce, vector: ClampVector(v)), self);
+                return;
+            }
+            entity.SetDirectionalForce(v);
+        }
+
+        // shortcut: only the cooldown and canResist travel (the gantry shock passes defaults otherwise), send the rest once an enemy needs them.
+        public static void DropHang(ENT_Player player, float grabCooldown, float gripStrengthLoss, bool cooldownOnlyOnHangingHands, string stopInteractType,
+            bool canResist, Component? self) {
+            if (!TryGetRemote(self, out var proxy) || !IsLocalPlayer(player)) {
+                player.DropHang(grabCooldown, gripStrengthLoss, cooldownOnlyOnHangingHands, stopInteractType, canResist);
+                return;
+            }
+            if (!WKTAttackModules.IsClientDecided(self))
+                SendEffect(proxy!.PlayerId, new WKTPlayerEffect(WKTPlayerEffectId.DropHang, grabCooldown, flag: canResist), self);
+        }
+
         /// <summary>Host only: sends this frame's summed pushes to the players they are for.</summary>
         public static void FlushForces() {
             while (s_forces.TryTake(out var player, out var force, out var resisted))
@@ -426,9 +448,16 @@ namespace WhiteKnuckleTogether {
                 case WKTPlayerEffectId.AddForce:
                     player.AddForce(effect.Vector, effect.Flag ? c_resisted_source : string.Empty);
                     break;
+                case WKTPlayerEffectId.SetDirectionalForce:
+                    player.SetDirectionalForce(effect.Vector);
+                    break;
+                case WKTPlayerEffectId.DropHang:
+                    player.DropHang(effect.Amount, canResist: effect.Flag);
+                    break;
                 case WKTPlayerEffectId.AddRoaches:
+                    // The recycler's payout, with this player's own deposit buff as the game's WaitToAddRoaches adds it.
                     if (effect.Amount >= 1f)
-                        CL_GameManager.AddRoaches(Mathf.RoundToInt(effect.Amount));
+                        CL_GameManager.AddRoaches(Mathf.CeilToInt(Mathf.RoundToInt(effect.Amount) * (1f + player.curBuffs.GetBuff(c_deposit_buff))));
                     break;
                 case WKTPlayerEffectId.Buck:
                     // HandholdModule_FlierSteering.LateUpdate's buck, on its rider.

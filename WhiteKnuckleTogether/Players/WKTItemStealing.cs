@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using JetBrains.Annotations;
 using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
@@ -20,6 +21,9 @@ namespace WhiteKnuckleTogether {
         /// <summary>How close to the hand the view must pass.</summary>
         public const float HAND_RADIUS = 0.3f;
         private static readonly bool[] s_locked = new bool[2];
+        /// <summary>Internal to the game: whether the player's perks let a hand hold an item (since v0.70, such as a cut-off hand).</summary>
+        private static readonly Func<ENT_Player.Hand, Item, bool> s_canHold =
+            AccessTools.MethodDelegate<Func<ENT_Player.Hand, Item, bool>>(AccessTools.Method(typeof(ENT_Player.Hand), "CanHoldItem"));
         private readonly WKTItemSteal m_steal = new();
         private readonly float[] m_held = new float[2];
         private readonly byte[] m_targetPlayer = new byte[2];
@@ -253,7 +257,8 @@ namespace WhiteKnuckleTogether {
             WKTItemModules.Unpack(clone);
             IsGiving = true;
             try {
-                if (steal.ThiefHand < inventory.itemHands.Length && inventory.itemHands[steal.ThiefHand].currentItem == null) {
+                if (steal.ThiefHand < inventory.itemHands.Length && inventory.itemHands[steal.ThiefHand] is { currentItem: null } itemHand &&
+                    (itemHand.hand == null || s_canHold(itemHand.hand, clone))) {
                     inventory.AddItemToHand(clone, steal.ThiefHand);
                     s_locked[steal.ThiefHand] = true;
                 }

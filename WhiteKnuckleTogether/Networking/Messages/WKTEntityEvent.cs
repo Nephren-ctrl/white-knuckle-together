@@ -26,9 +26,14 @@ namespace WhiteKnuckleTogether {
         /// effects, resistances and weaknesses check. Never null.
         /// </summary>
         public string[] Tags { get; }
+        /// <summary>
+        /// Damage requests only: the fire, wet and shock a hit sets on what it hits (v0.70's <c>DamageInfo.hitEffects</c>, from a
+        /// weapon's own damage), each in [0, <see cref="WKTWire.MAX_AMOUNT"/>]. Zero for none.
+        /// </summary>
+        public Vector3 Effects { get; }
 
         private WKTEntityEvent(ushort handle, bool active, float amount, string damageType, Vector3 position, Vector3 force, Vector3 direction,
-            string[] tags) {
+            string[] tags, Vector3 effects) {
             Handle = handle;
             Active = active;
             Amount = amount;
@@ -37,16 +42,22 @@ namespace WhiteKnuckleTogether {
             Force = force;
             Direction = direction;
             Tags = tags;
+            Effects = effects;
         }
 
-        public static WKTEntityEvent Despawn(ushort handle) => new(handle, false, 0f, string.Empty, default, default, default, Array.Empty<string>());
+        public static WKTEntityEvent Despawn(ushort handle) => new(handle, false, 0f, string.Empty, default, default, default, Array.Empty<string>(), default);
 
         public static WKTEntityEvent Activation(ushort handle, bool active) =>
-            new(handle, active, 0f, string.Empty, default, default, default, Array.Empty<string>());
+            new(handle, active, 0f, string.Empty, default, default, default, Array.Empty<string>(), default);
 
         public static WKTEntityEvent Damage(ushort handle, float amount, string? damageType, Vector3 position, Vector3 force, Vector3 direction,
-            string[]? tags = null) =>
-            new(handle, false, amount, damageType ?? string.Empty, position, force, direction, tags ?? Array.Empty<string>());
+            string[]? tags = null, Vector3 effects = default) =>
+            new(handle, false, amount, damageType ?? string.Empty, position, force, direction, tags ?? Array.Empty<string>(), effects);
+
+        /// <summary>A hit's effects as <see cref="Effects"/> holds them, each kept within [0, <see cref="WKTWire.MAX_AMOUNT"/>].</summary>
+        public static Vector3 EffectsOf(float fire, float wet, float shock) => new(Clamp(fire), Clamp(wet), Clamp(shock));
+
+        private static float Clamp(float amount) => float.IsNaN(amount) ? 0f : Mathf.Clamp(amount, 0f, WKTWire.MAX_AMOUNT);
 
         /// <summary>
         /// A hit's tags to send: those other than its type (which <c>CreateDamageInfo</c> adds back), without empty ones,
@@ -92,6 +103,10 @@ namespace WhiteKnuckleTogether {
             writer.Put((byte)Tags.Length);
             foreach (var tag in Tags)
                 writer.Put(tag, WKTWire.MAX_ID_LENGTH);
+            var hasEffects = Effects != Vector3.zero;
+            writer.Put(hasEffects);
+            if (hasEffects)
+                WKTWire.Put(writer, Effects);
         }
 
         public static bool TryReadHandle(NetDataReader reader, out WKTEntityEvent value) {
@@ -125,7 +140,14 @@ namespace WhiteKnuckleTogether {
                 if (!WKTReaderUtility.TryGetBoundedString(reader, WKTWire.MAX_ID_LENGTH, out var tag) || string.IsNullOrEmpty(tag)) return false;
                 tags[i] = tag;
             }
-            value = Damage(handle, amount, damageType, position, force, direction, tags);
+            if (!reader.TryGetBool(out var hasEffects)) return false;
+            var effects = Vector3.zero;
+            if (hasEffects) {
+                if (!WKTWire.TryGetAmount(reader, out var fire) || !WKTWire.TryGetAmount(reader, out var wet) || !WKTWire.TryGetAmount(reader, out var shock))
+                    return false;
+                effects = new Vector3(fire, wet, shock);
+            }
+            value = Damage(handle, amount, damageType, position, force, direction, tags, effects);
             return true;
         }
     }

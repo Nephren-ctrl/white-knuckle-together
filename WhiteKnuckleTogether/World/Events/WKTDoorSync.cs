@@ -85,6 +85,8 @@ namespace WhiteKnuckleTogether {
         private readonly List<(EventRef Reference, Transform? Argument)> m_waiting = new();
         /// <summary>Security field triggers the local player passed before everyone was through (see <see cref="UpdateWaitingPasses"/>).</summary>
         private readonly List<(EventRef Reference, Transform? Argument)> m_waitingPasses = new();
+        /// <summary>Room triggers the local player left while someone else was still inside (see <see cref="UpdateWaitingExits"/>).</summary>
+        private readonly List<(EventRef Reference, Transform? Argument)> m_waitingExits = new();
         private WKTNetwork m_network = null!;
         private Action<M_Level, ulong> m_onLevelKeyed = null!;
         private Action<M_Level> m_onLevelForgetting = null!;
@@ -191,6 +193,7 @@ namespace WhiteKnuckleTogether {
                 m_oneWayDoors.Update();
                 UpdateWaitingStarts();
                 UpdateWaitingPasses();
+                UpdateWaitingExits();
                 // Level scripting held back while the loader generated runs once it is done.
                 if (m_pendingApplied.Count > 0)
                     ApplyPendingEvents();
@@ -256,7 +259,7 @@ namespace WhiteKnuckleTogether {
             var diverRide = playerZone && IsDiverRide(input);
             for (var index = 0; index < s_inputEvents.Count && index <= byte.MaxValue; index++) {
                 var (unityEvent, name) = s_inputEvents[index];
-                if (unityEvent == null || (input is Item_Object && name != nameof(Item_Object.pickupEvent)) || (input is CL_Handhold && name != nameof(CL_Handhold.activeEvent)) ||
+                if (unityEvent == null || (input is Item_Object && name != nameof(Item_Object.pickupEvent)) || (input is CL_Handhold && !IsHandholdInputEvent(unityEvent, name)) ||
                     (input is UT_EventController && !WKTGatherCheck.IsLoading(unityEvent)) || (input is DEN_Mother && name != nameof(DEN_Mother.angerEvent))) continue;
                 var count = unityEvent.GetPersistentEventCount();
                 var masks = default(WKTListenerMasks);
@@ -276,6 +279,7 @@ namespace WhiteKnuckleTogether {
                         masks = masks.WithSkipped(i);
                         continue;
                     }
+                    else if (triggeredByPlayers && target is UT_Toggle toggle && AddToggledGates(toggle, method, input, level)) { }
                     else if (input is UT_TriggerZone && LooksLikeDoor(target))
                         WarnUnknownDoor(level, target, method);
                     masks = masks.With(i, diverRide || WKTWorldWiring.IsLocalTarget(target.GetType()) || IsOnPlayer(target) ||
@@ -331,6 +335,32 @@ namespace WhiteKnuckleTogether {
             m_gates.Add(new Gate(key, level, levelTransform.InverseTransformPoint(zoneCenter), zoneExtents, levelTransform.InverseTransformPoint(pivot),
                 DOORWAY_EXTENTS, level.gameObject.GetInstanceID(), door, null));
             WKT.Instance.Logger.LogInfo($"Gate door {door.name} in {level.name}, passed at {input.name}.");
+        }
+
+        /// <summary>
+        /// The open doors a player trigger's switch closes: gates passed at the trigger, like a door the trigger closes itself.
+        /// The switch's other listeners still run as the game wires them. True if any became a gate.
+        /// </summary>
+        private bool AddToggledGates(UT_Toggle toggle, string method, MonoBehaviour input, M_Level level) {
+            var added = false;
+            if (WKTWorldWiring.ToggleRuns(method, true))
+                added |= AddEventGates(toggle.deactivateEvent, input, level);
+            if (WKTWorldWiring.ToggleRuns(method, false))
+                added |= AddEventGates(toggle.activateEvent, input, level);
+            return added;
+        }
+
+        private bool AddEventGates(UnityEventBase? unityEvent, MonoBehaviour input, M_Level level) {
+            if (unityEvent == null) return false;
+            var added = false;
+            var count = unityEvent.GetPersistentEventCount();
+            for (var i = 0; i < count; i++) {
+                if (unityEvent.GetPersistentTarget(i) is not UT_Door door ||
+                    !WKTWorldWiring.IsGateWiring(door.startOpen, unityEvent.GetPersistentMethodName(i), true, OpensDoor(door))) continue;
+                AddGate(door, input, level);
+                added = true;
+            }
+            return added;
         }
 
         /// <summary>The world box a trigger's collider covers, whatever its rotation and scale. False without a collider.</summary>
@@ -390,24 +420,39 @@ namespace WhiteKnuckleTogether {
 
         /// <summary>
         /// Damage that moves a door, such as a drop ladder that swings down when something hits it, or a flesh door that opens
-        /// while it is being hit (its hits toggle a <c>UT_Toggle</c>). Any player's hit lands on their own machine, so its events
-        /// go through the host like a button's. Other damage keeps to its own syncs.
+        /// while it is being hit (its hits toggle a <c>UT_Toggle</c>), or the Core's electrical boxes, whose breaking switches
+        /// their bollards out. Any player's hit lands on their own machine, so its events go through the host like a button's.
+        /// Other damage keeps to its own syncs.
         /// </summary>
         private static bool IsDoorDamage(MonoBehaviour behaviour) =>
-            behaviour is UT_Damage damage && (TargetsDoor(damage.DamageEvent, true) || TargetsDoor(damage.KillEvent, false));
+            behaviour is UT_Damage damage && (TargetsDoor(damage.DamageEvent, true) || TargetsDoor(damage.KillEvent, true));
 
         /// <summary>
-        /// A handhold that moves a door when grabbed, such as a drop ladder swinging down. Any player's grab lands on their own
-        /// machine, so it goes through the host like a button's.
+        /// A handhold that moves a door when grabbed, such as a drop ladder swinging down, or counts toward something, such as
+        /// a gantry's fuel cells pulled out. Any player's grab lands on their own machine, so it goes through the host like a
+        /// button's.
         /// </summary>
-        private static bool IsDoorGrab(MonoBehaviour behaviour) => behaviour is CL_Handhold handhold && TargetsDoor(handhold.activeEvent, false);
+        private static bool IsDoorGrab(MonoBehaviour behaviour) =>
+            behaviour is CL_Handhold handhold && (TargetsDoor(handhold.activeEvent, false, true) || TargetsDoor(handhold.stopEvent, false, true));
 
-        private static bool TargetsDoor(UnityEventBase? unityEvent, bool toggles) {
+        /// <summary>A handhold's grab, or its letting go when that counts toward something (a fuel cell handed over as it is let go).</summary>
+        private static bool IsHandholdInputEvent(UnityEventBase unityEvent, string name) =>
+            name == nameof(CL_Handhold.activeEvent) || (name == nameof(CL_Handhold.stopEvent) && TargetsCounter(unityEvent));
+
+        private static bool TargetsCounter(UnityEventBase unityEvent) {
+            var count = unityEvent.GetPersistentEventCount();
+            for (var i = 0; i < count; i++) {
+                if (unityEvent.GetPersistentTarget(i) is UT_Counter) return true;
+            }
+            return false;
+        }
+
+        private static bool TargetsDoor(UnityEventBase? unityEvent, bool toggles, bool counters = false) {
             if (unityEvent == null) return false;
             var count = unityEvent.GetPersistentEventCount();
             for (var i = 0; i < count; i++) {
                 var target = unityEvent.GetPersistentTarget(i);
-                if (target is UT_Door || (toggles && target is UT_Toggle)) return true;
+                if (target is UT_Door || (toggles && target is UT_Toggle) || (counters && target is UT_Counter)) return true;
             }
             return false;
         }
@@ -447,7 +492,7 @@ namespace WhiteKnuckleTogether {
                 if (unityEvent == null) continue;
                 var count = unityEvent.GetPersistentEventCount();
                 for (var i = 0; i < count; i++) {
-                    if (unityEvent.GetPersistentTarget(i) == door && unityEvent.GetPersistentMethodName(i) == nameof(UT_Door.Open)) return true;
+                    if (unityEvent.GetPersistentTarget(i) == door && WKTWorldWiring.IsDoorOpenWiring(unityEvent.GetPersistentMethodName(i))) return true;
                 }
             }
             return false;
@@ -550,6 +595,12 @@ namespace WhiteKnuckleTogether {
             if (reference.PassStart && !m_network.Session.IsRace && !WKTGatherCheck.AllAbove(WKTGatherCheck.GetPassHeight(reference.Owner))) {
                 if (!IsWaitingPass(reference))
                     m_waitingPasses.Add((reference, argument));
+                return false;
+            }
+            // A room's trigger that fires on every way out (the Core's mass stop) acts for the last one out, as in singleplayer.
+            if (IsRoomExit(reference, out var room) && !m_network.Session.IsRace && WKTGatherCheck.AnyRemoteInZone(room)) {
+                if (!IsWaitingExit(reference))
+                    m_waitingExits.Add((reference, argument));
                 return false;
             }
             if (reference.LoadPull != WKTLoadPull.None)
@@ -738,6 +789,48 @@ namespace WhiteKnuckleTogether {
             }
         }
 
+        /// <summary>A trigger that fires again on every exit, whose exit changes the shared world, and its box.</summary>
+        private static bool IsRoomExit(EventRef reference, out BoxCollider room) {
+            room = null!;
+            return !reference.GroupStart && reference.FieldName == nameof(UT_TriggerZone.onExit) && reference.Masks.HasWorld &&
+                   reference.Owner is UT_TriggerZone { runOnce: false } zone && zone.TryGetComponent(out room);
+        }
+
+        /// <summary>
+        /// A room trigger the local player left while someone was still in it runs once nobody else is, unless the local
+        /// player came back in first, which leaves the next exit to fire it again.
+        /// </summary>
+        private void UpdateWaitingExits() {
+            for (var i = m_waitingExits.Count - 1; i >= 0; i--) {
+                var (reference, argument) = m_waitingExits[i];
+                if (!IsRoomExit(reference, out var room) || room == null ||
+                    (ENT_Player.playerObject is { dead: false } local && WKTGatherCheck.IsInZone(room, local.transform.position, 0f, 0f))) {
+                    m_waitingExits.RemoveAt(i);
+                    continue;
+                }
+                if (WKTGatherCheck.AnyRemoteInZone(room)) continue;
+                m_waitingExits.RemoveAt(i);
+                if (!Dispatch(reference, argument)) continue;
+                Apply(reference, argument, true);
+                Apply(reference, argument, false);
+            }
+        }
+
+        /// <summary>Someone else was the last one out of a room the local player waited on: their exit ran it.</summary>
+        private void DropWaitingExit(EventRef reference) {
+            for (var i = m_waitingExits.Count - 1; i >= 0; i--) {
+                if (m_waitingExits[i].Reference == reference)
+                    m_waitingExits.RemoveAt(i);
+            }
+        }
+
+        private bool IsWaitingExit(EventRef reference) {
+            foreach (var (waiting, _) in m_waitingExits) {
+                if (waiting == reference) return true;
+            }
+            return false;
+        }
+
         private bool IsWaitingPass(EventRef reference) {
             foreach (var (waiting, _) in m_waitingPasses) {
                 if (waiting == reference) return true;
@@ -777,6 +870,8 @@ namespace WhiteKnuckleTogether {
         private bool OnHostInvoke(EventRef reference, Transform? argument) {
             var masks = reference.Masks;
             var runWorld = masks.HasWorld;
+            if (runWorld && m_network.LocalPlayer is { } local && WKTWorldSync.Instance?.Hazards.AllowsHandholdEvent(reference.Owner, local.Id) == false)
+                runWorld = false;
             if (runWorld) {
                 var once = IsOnce(reference);
                 if (once && m_applied.WasApplied(reference.Key, reference.Index))
@@ -834,13 +929,49 @@ namespace WhiteKnuckleTogether {
             if (!IsHost || sender.IsHost || !reader.TryGetULong(out var key) || !reader.TryGetByte(out var index)) return;
             // A picked up item may be gone from here already; its pickup still runs.
             if (!m_eventsByKey.TryGetValue((key, index), out var reference) || !reference.Masks.HasWorld || (reference.Owner == null && !reference.Pickup)) return;
+            if (IsStaleStagePress(reference)) return;
+            // A fuel cell someone else pulled out moments before counts once, for them.
+            if (WKTWorldSync.Instance?.Hazards.AllowsHandholdEvent(reference.Owner, sender.Id) == false) return;
+            // A lever that locks on entering a spot was already pulled into it here, by someone else moments before.
+            if (LockingLever(reference) is { locked: true }) return;
             if (reference.GroupStart) {
                 if (IsRecentGroupStart(reference)) return;
                 m_groupStarts[(reference.Key, reference.Index)] = Time.unscaledTime;
             }
             if (!m_applied.Record(reference.Key, reference.Index, reference.LevelId, IsOnce(reference))) return;
+            DropWaitingExit(reference);
             Apply(reference, reference.Owner != null ? reference.Owner.transform : null, true);
+            LockingLever(reference)?.SetLocked(true);
             BroadcastApplied(reference);
+        }
+
+        /// <summary>
+        /// A client's press of a Core Eraser button or lever the host no longer has lit: its stage already moved on, from
+        /// someone else's press moments before, or the client saw it lit late. Running it again would start the next stage
+        /// over the one under way and could cut off the last one, which brings out the only way out of the room.
+        /// </summary>
+        private static bool IsStaleStagePress(EventRef reference) {
+            if (reference.Owner is not (CL_Button { active: false } or CL_HoldButton { active: false })) return false;
+            var unityEvent = reference.Event;
+            var count = unityEvent.GetPersistentEventCount();
+            for (var i = 0; i < count; i++) {
+                if (unityEvent.GetPersistentTarget(i) is Sequence_Core_Eraser &&
+                    unityEvent.GetPersistentMethodName(i) == nameof(Sequence_Core_Eraser.Progress)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The hold lever whose snap spot's <c>onEntered</c> <paramref name="reference"/> is, when entering that spot locks the
+        /// lever (v0.70's <c>lockOnEnter</c>). The game only locks the copy that was pulled, so every machine locks it as the
+        /// spot's events run.
+        /// </summary>
+        private static CL_HoldLever? LockingLever(EventRef reference) {
+            if (reference.Owner is not CL_HoldLever { snapPoints: { } snaps } lever) return null;
+            foreach (var snap in snaps) {
+                if (snap is { lockOnEnter: true } && ReferenceEquals(snap.onEntered, reference.Event)) return lever;
+            }
+            return null;
         }
 
         private void BroadcastApplied(EventRef reference) {
@@ -865,7 +996,9 @@ namespace WhiteKnuckleTogether {
             if ((reference.Owner == null && !reference.Pickup) || !m_applied.Record(reference.Key, reference.Index, reference.LevelId, IsOnce(reference))) return;
             if (reference.GroupStart)
                 m_groupStarts[(reference.Key, reference.Index)] = Time.unscaledTime;
+            DropWaitingExit(reference);
             Apply(reference, reference.Owner != null ? reference.Owner.transform : null, true);
+            LockingLever(reference)?.SetLocked(true);
             // A timer's local part runs here too, since this client's own timer never fires.
             if (reference.Autonomous && reference.Masks.HasLocal)
                 Apply(reference, reference.Owner.transform, false);

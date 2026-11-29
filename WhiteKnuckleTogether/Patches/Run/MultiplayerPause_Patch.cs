@@ -1,5 +1,6 @@
 using HarmonyLib;
 using JetBrains.Annotations;
+using UnityEngine;
 
 // The pause menu opens without stopping time in a multiplayer run. See WKTMultiplayerPause. Not critical: without them,
 // pausing only stops time for the player who paused, as in singleplayer.
@@ -22,9 +23,21 @@ namespace WhiteKnuckleTogether {
     internal sealed class InputManagerUpdateInputs_Patch {
         [UsedImplicitly]
         private static void Postfix(InputManager __instance) {
+            WKTMultiplayerPause.IsLookCleared = false;
             // First, so the spectator reads the input before anything clears it.
             WKTDeadPlayerInput.Filter(__instance);
             WKTMultiplayerPause.FilterInput(__instance);
+        }
+    }
+
+    /// <summary>A controller's gyro does not turn the view while the multiplayer menu, the chat or spectating clears look input.</summary>
+    [HarmonyPatch(typeof(InputManager), "ApplyGyroInput")]
+    internal sealed class InputManagerGyro_Patch {
+        [UsedImplicitly]
+        private static bool Prefix(ref Vector3 ___currentGyro) {
+            if (!WKTMultiplayerPause.IsLookCleared) return true;
+            ___currentGyro = Vector3.zero;
+            return false;
         }
     }
 }

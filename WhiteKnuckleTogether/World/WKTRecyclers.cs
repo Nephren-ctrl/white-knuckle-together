@@ -68,6 +68,11 @@ namespace WhiteKnuckleTogether {
             queue.Enqueue(PayeeOf(item.GetDropObject(false)));
         }
 
+        /// <summary>Whether <paramref name="recycler"/>'s next payout is for a remote player.</summary>
+        public bool IsRemotePayout(ENV_Recycler recycler) =>
+            m_payouts.TryGetValue(recycler.GetInstanceID(), out var queue) && queue.Count > 0 && queue.Peek() is var payee &&
+            payee != WKTEntityAuthority.NOBODY && payee != m_network.LocalPlayer?.Id;
+
         /// <summary>A recycler pays out, a few seconds after taking an item: to the local player, or to the remote one it was for.</summary>
         public void Pay(ENV_Recycler recycler, int amount, bool global) {
             // Its cash sound follows this call on the host's copy alone.

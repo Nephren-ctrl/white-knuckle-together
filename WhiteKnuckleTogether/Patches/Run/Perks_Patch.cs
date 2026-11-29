@@ -39,16 +39,46 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>With shared roaches, a perk page refresh is only bought once the host holds the roaches back for it.</summary>
+    /// <summary>
+    /// With shared roaches, a perk page refresh is only bought once the host holds the roaches back for it. Since v0.70 each
+    /// reroll at a computer costs one more <c>refreshCost</c> than the last.
+    /// </summary>
     [HarmonyPatch(typeof(App_PerkPage), nameof(App_PerkPage.PurchaseRefresh))]
     internal sealed class SharedRoachRefresh_Patch {
         private static readonly AccessTools.FieldRef<App_PerkPage, bool> s_fulfilled = AccessTools.FieldRefAccess<App_PerkPage, bool>("fullfilled");
+        private static readonly AccessTools.FieldRef<App_PerkPage, int> s_rerollsUsed = AccessTools.FieldRefAccess<App_PerkPage, int>("rerollsUsed");
 
         [UsedImplicitly]
         private static bool Prefix(App_PerkPage __instance) {
             var roaches = WKTSharedRoaches.Instance;
-            if (roaches == null || s_fulfilled(__instance) || CL_GameManager.GetRoaches() < __instance.refreshCost) return true;
-            return roaches.BeforePurchase(__instance.refreshCost, static (page, _) => ((App_PerkPage)page).PurchaseRefresh(), __instance);
+            if (roaches == null || s_fulfilled(__instance)) return true;
+            var price = __instance.refreshCost * (s_rerollsUsed(__instance) + 1);
+            if (CL_GameManager.GetRoaches() < price) return true;
+            return roaches.BeforePurchase(price, static (page, _) => ((App_PerkPage)page).PurchaseRefresh(), __instance);
+        }
+    }
+
+    /// <summary>
+    /// An item printer in a synced co-op run only prints a print the host has left for the local player (see
+    /// <see cref="WKTHazardSync.BeforePrint"/>). With shared roaches, it then waits for the host to hold the roaches back for
+    /// it. Multiplayer never pays from the meta bank.
+    /// </summary>
+    [HarmonyPatch(typeof(App_ItemPrinter_Card), nameof(App_ItemPrinter_Card.PurchaseUpgrade))]
+    internal sealed class SharedRoachPrint_Patch {
+        private static readonly AccessTools.FieldRef<App_ItemPrinter_Card, bool> s_locked = AccessTools.FieldRefAccess<App_ItemPrinter_Card, bool>("locked");
+        private static readonly AccessTools.FieldRef<App_ItemPrinter_Card, App_ItemPrinter> s_app = AccessTools.FieldRefAccess<App_ItemPrinter_Card, App_ItemPrinter>("slotHolder");
+
+        [UsedImplicitly]
+        private static bool Prefix(App_ItemPrinter_Card __instance) {
+            var recipe = __instance.GetRecipe();
+            if (recipe == null || recipe.unavailable || s_locked(__instance)) return true;
+            if (CL_GameManager.GetRoaches() < recipe.GetCost()) return true;
+            var app = s_app(__instance);
+            var printer = app != null ? app.GetItemPrinter() : null;
+            if (printer != null && WKTWorldSync.Instance?.Hazards.BeforePrint(__instance, printer) == false) return false;
+            var roaches = WKTSharedRoaches.Instance;
+            return roaches == null ||
+                   roaches.BeforePurchase(recipe.GetCost(), static (card, _) => ((App_ItemPrinter_Card)card).PurchaseUpgrade(), __instance);
         }
     }
 

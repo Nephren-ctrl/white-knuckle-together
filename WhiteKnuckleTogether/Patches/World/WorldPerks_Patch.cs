@@ -14,7 +14,7 @@ namespace WhiteKnuckleTogether {
     internal sealed class PerkChecker_Patch {
         [UsedImplicitly]
         private static bool Prefix(SSM_PerkChecker __instance, ref float __result) {
-            if (WKTWorldSync.Instance == null || !WKTPlayerPerks.HasAny(__instance.perkID)) return true;
+            if (WKTWorldSync.Instance == null || !WKTPlayerPerks.HasAny(__instance.perk != null ? __instance.perk.id : __instance.perkID)) return true;
             __result = __instance.trueValue;
             return false;
         }

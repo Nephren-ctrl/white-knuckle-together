@@ -9,8 +9,10 @@ namespace WhiteKnuckleTogether {
     /// <summary>
     /// Finds the game methods whose random rolls decide what a level contains: the <c>Awake</c>, <c>OnEnable</c> and
     /// <c>Start</c> of every MonoBehaviour, every method named <c>Spawn...</c>, and the coroutines those start, keeping only
-    /// the ones that reach <see cref="Random"/> within a few calls. <see cref="GameEntity"/>'s <c>OnEnable</c> is always
-    /// included, so every entity created by a keyed spawner is keyed too. Pure reflection, so the set is testable.
+    /// the ones that reach <see cref="Random"/> within a few calls. A <c>Spawn...</c> method that instantiates is kept too,
+    /// even when it rolls from the game's own seeded random, so what it creates is keyed from it on every machine.
+    /// <see cref="GameEntity"/>'s <c>OnEnable</c> is always included, so every entity created by a keyed spawner is keyed
+    /// too. Pure reflection, so the set is testable.
     /// </summary>
     internal static class WKTContentRandomTargets {
         public const string COROUTINE_OWNER_FIELD = "<>4__this";
@@ -25,15 +27,16 @@ namespace WhiteKnuckleTogether {
 
         /// <summary>Every target in <paramref name="gameAssembly"/>, in a stable order.</summary>
         public static List<MethodBase> Find(Assembly gameAssembly) {
-            var scan = new RandomUseScan(gameAssembly);
+            var scan = new RandomUseScan(gameAssembly, false);
+            var spawnScan = new RandomUseScan(gameAssembly, true);
             var targets = new List<MethodBase>();
             foreach (var type in WKTGameTypes.Load(gameAssembly)) {
                 if (!IsPatchableBehaviour(type)) continue;
                 foreach (var method in type.GetMethods(c_declared)) {
-                    if (IsContentMethodName(method.Name) && HasBody(method) && scan.UsesRandom(method))
+                    if (IsContentMethodName(method.Name) && HasBody(method) && GetScan(method.Name, scan, spawnScan).UsesRandom(method))
                         targets.Add(method);
                 }
-                AddCoroutines(type, type, 0, scan, targets);
+                AddCoroutines(type, type, 0, scan, spawnScan, targets);
             }
             var entityOnEnable = typeof(GameEntity).GetMethod("OnEnable", c_declared);
             if (entityOnEnable != null && !targets.Contains(entityOnEnable))
@@ -91,20 +94,26 @@ namespace WhiteKnuckleTogether {
         }
 
         /// <summary>Adds the coroutines of <paramref name="owner"/> found in <paramref name="container"/> and the closures nested in it.</summary>
-        private static void AddCoroutines(Type owner, Type container, int depth, RandomUseScan scan, List<MethodBase> targets) {
+        private static void AddCoroutines(Type owner, Type container, int depth, RandomUseScan scan, RandomUseScan spawnScan, List<MethodBase> targets) {
             foreach (var nested in container.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)) {
                 if (depth < c_max_closure_depth)
-                    AddCoroutines(owner, nested, depth + 1, scan, targets);
+                    AddCoroutines(owner, nested, depth + 1, scan, spawnScan, targets);
                 if (!TryGetCoroutineMethodName(nested, out var kickoffName) || !IsContentMethodName(kickoffName)) continue;
                 if (!TryGetOwnerChain(nested, out var chain) || !chain[chain.Length - 1].FieldType.IsAssignableFrom(owner)) continue;
                 var moveNext = nested.GetMethod(nameof(IEnumerator.MoveNext), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (moveNext != null && scan.UsesRandom(moveNext))
+                if (moveNext != null && GetScan(kickoffName, scan, spawnScan).UsesRandom(moveNext))
                     targets.Add(moveNext);
             }
         }
 
         private static bool IsContentMethodName(string name) =>
-            Array.IndexOf(s_lifecycleNames, name) >= 0 || name.StartsWith(c_spawn_prefix, StringComparison.Ordinal);
+            Array.IndexOf(s_lifecycleNames, name) >= 0 || IsSpawnName(name);
+
+        private static bool IsSpawnName(string name) => name.StartsWith(c_spawn_prefix, StringComparison.Ordinal);
+
+        /// <summary>Lifecycle methods only count random rolls; spawn methods count instantiating too (see <see cref="Find"/>).</summary>
+        private static RandomUseScan GetScan(string methodName, RandomUseScan scan, RandomUseScan spawnScan) =>
+            IsSpawnName(methodName) ? spawnScan : scan;
 
         private static bool IsPatchableBehaviour(Type type) =>
             type.IsClass && !type.ContainsGenericParameters && typeof(MonoBehaviour).IsAssignableFrom(type);
@@ -112,17 +121,22 @@ namespace WhiteKnuckleTogether {
         private static bool HasBody(MethodInfo method) => !method.IsAbstract && !method.IsStatic && method.GetMethodBody() != null;
 
         /// <summary>
-        /// Whether a method draws from <see cref="Random"/>, directly or through calls into the game's own code. Results
-        /// are remembered with the depth they were searched to, so the answer never depends on scan order.
+        /// Whether a method draws from <see cref="Random"/> (or, for a spawn scan, instantiates), directly or through calls
+        /// into the game's own code. Results are remembered with the depth they were searched to, so the answer never
+        /// depends on scan order.
         /// </summary>
         private sealed class RandomUseScan {
             private readonly Assembly m_gameAssembly;
+            private readonly bool m_countsInstantiate;
             private readonly HashSet<MethodBase> m_usesRandom = new();
             /// <summary>Methods known not to reach Random within the stored number of calls.</summary>
             private readonly Dictionary<MethodBase, int> m_cleanToDepth = new();
             private readonly HashSet<MethodBase> m_inProgress = new();
 
-            public RandomUseScan(Assembly gameAssembly) => m_gameAssembly = gameAssembly;
+            public RandomUseScan(Assembly gameAssembly, bool countsInstantiate) {
+                m_gameAssembly = gameAssembly;
+                m_countsInstantiate = countsInstantiate;
+            }
 
             public bool UsesRandom(MethodBase method) => UsesRandom(method, c_max_call_depth, out _);
 
@@ -152,6 +166,7 @@ namespace WhiteKnuckleTogether {
                 foreach (var callee in callees) {
                     var declaringType = callee.DeclaringType;
                     if (declaringType == typeof(Random)) return true;
+                    if (m_countsInstantiate && declaringType == typeof(UnityEngine.Object) && callee.Name == nameof(UnityEngine.Object.Instantiate)) return true;
                     if (remainingDepth == 0 || declaringType == null || declaringType.Assembly != m_gameAssembly || callee.IsAbstract) continue;
                     if (UsesRandom(callee, remainingDepth - 1, out var calleeHitCycle)) return true;
                     hitCycle |= calleeHitCycle;

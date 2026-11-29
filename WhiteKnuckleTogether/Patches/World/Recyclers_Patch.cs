@@ -52,12 +52,14 @@ namespace WhiteKnuckleTogether {
 
     /// <summary>
     /// A recycler's delayed payout (its <c>WaitToAddRoaches</c> coroutine) goes to the player whose item it took instead of
-    /// always the local player.
+    /// always the local player. A remote payee is paid the plain count, and their machine adds their own deposit buff.
     /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class RecyclerPayout_Patch {
         private static readonly MethodInfo s_addRoaches = AccessTools.Method(typeof(CL_GameManager), nameof(CL_GameManager.AddRoaches), new[] { typeof(int), typeof(bool) });
         private static readonly MethodInfo s_pay = AccessTools.Method(typeof(RecyclerPayout_Patch), nameof(Pay));
+        private static readonly MethodInfo s_getBuff = AccessTools.Method(typeof(GameEntity.EntityBuff), nameof(GameEntity.EntityBuff.GetBuff), new[] { typeof(string) });
+        private static readonly MethodInfo s_depositBuff = AccessTools.Method(typeof(RecyclerPayout_Patch), nameof(DepositBuff));
 
         public static MethodBase GetTarget() {
             foreach (var nested in typeof(ENV_Recycler).GetNestedTypes(BindingFlags.NonPublic)) {
@@ -76,21 +78,33 @@ namespace WhiteKnuckleTogether {
             var owner = FindOwnerField(original.DeclaringType!);
             var list = new List<CodeInstruction>(instructions);
             var count = 0;
+            var buffs = 0;
             for (var i = 0; i < list.Count; i++) {
-                if (!list[i].Calls(s_addRoaches)) continue;
-                // AddRoaches(amount, global) becomes Pay(amount, global, recycler): the recycler is pushed where the call was.
+                var isPay = list[i].Calls(s_addRoaches);
+                var isBuff = list[i].Calls(s_getBuff);
+                if (!isPay && !isBuff) continue;
+                // AddRoaches(amount, global) becomes Pay(amount, global, recycler), and GetBuff(id) DepositBuff(buffs, id,
+                // recycler): the recycler is pushed where the call was.
                 var call = list[i];
                 var self = new CodeInstruction(OpCodes.Ldarg_0);
                 call.MoveLabelsTo(self);
                 call.MoveBlocksTo(self);
                 list.Insert(i, self);
                 list.Insert(i + 1, new CodeInstruction(OpCodes.Ldfld, owner));
-                list[i + 2] = new CodeInstruction(OpCodes.Call, s_pay);
+                list[i + 2] = new CodeInstruction(OpCodes.Call, isPay ? s_pay : s_depositBuff);
                 i += 2;
-                count++;
+                if (isPay)
+                    count++;
+                else
+                    buffs++;
             }
+            if (buffs == 0) throw new InvalidOperationException("Found no deposit buff in ENV_Recycler's WaitToAddRoaches.");
             return count > 0 ? list : throw new InvalidOperationException("Found no payout to redirect in ENV_Recycler's WaitToAddRoaches.");
         }
+
+        /// <summary>The local player's buff, or none for a payout to a remote player, whose machine adds theirs.</summary>
+        private static float DepositBuff(GameEntity.EntityBuff buffs, string id, ENV_Recycler recycler) =>
+            WKTWorldSync.Instance?.Recyclers is { } recyclers && recyclers.IsRemotePayout(recycler) ? 0f : buffs.GetBuff(id);
 
         private static FieldInfo FindOwnerField(Type coroutine) {
             foreach (var field in coroutine.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)) {

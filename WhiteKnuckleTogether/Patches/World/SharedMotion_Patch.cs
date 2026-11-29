@@ -39,6 +39,30 @@ namespace WhiteKnuckleTogether {
         }
     }
 
+    /// <summary>
+    /// A spinner reversed or sped up by level scripting turns on its own from then on too: its angle from the clock would
+    /// jump (see <see cref="WKTSharedMotion"/>).
+    /// </summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(UT_Spin), nameof(UT_Spin.Reverse))]
+    internal sealed class SpinReverse_Patch {
+        [UsedImplicitly]
+        private static void Prefix(UT_Spin __instance) => WKTSharedMotion.OnSpinToggled(__instance);
+    }
+
+    /// <summary>See <see cref="SpinReverse_Patch"/>.</summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(UT_Spin), nameof(UT_Spin.SetMultiplier))]
+    internal sealed class SpinMultiplier_Patch {
+        [UsedImplicitly]
+        private static void Prefix(UT_Spin __instance) => WKTSharedMotion.OnSpinToggled(__instance);
+    }
+
+    /// <summary>Objects carried round a spline (the Core's production lines) take their place on it from the shared clock.</summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(UT_Spline_ArrayMover), "FixedUpdate")]
+    internal sealed class SplineMoverPhase_Patch {
+        [UsedImplicitly]
+        private static bool Prefix(UT_Spline_ArrayMover __instance) => !WKTSharedMotion.TryMoveSpline(__instance);
+    }
+
     /// <summary>Gears take their angle from the shared clock.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(UT_Gear), "Update")]
     internal sealed class GearPhase_Patch {

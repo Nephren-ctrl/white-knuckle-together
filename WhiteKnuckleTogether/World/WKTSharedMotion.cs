@@ -12,7 +12,8 @@ namespace WhiteKnuckleTogether {
     /// clock instead of from when their level loaded on that machine (<see cref="WKTPathPhase"/>). Ones that loaded before a
     /// client knew the clock are set again once it does. Movers started later, by a button, keep the game's own start.</item>
     /// <item>Spinners turning at full speed from the start (fans, grinders, <c>UT_Spin</c>) and gears (<c>UT_Gear</c>) take their
-    /// angle from the clock. Spinners a button starts or stops keep the game's own turning.</item>
+    /// angle from the clock. Spinners a button starts, stops, reverses or speeds up keep the game's own turning.</item>
+    /// <item>Objects carried round a spline (<c>UT_Spline_ArrayMover</c>) take their place on it from the clock.</item>
     /// </list>
     /// They drift apart only by frame timing until the next level loads them again.
     /// </summary>
@@ -28,6 +29,8 @@ namespace WhiteKnuckleTogether {
         private static readonly AccessTools.FieldRef<UT_Spin, Vector3> s_spinRate = AccessTools.FieldRefAccess<UT_Spin, Vector3>("curRotate");
         private static readonly AccessTools.FieldRef<UT_Spin, Quaternion> s_spinStart = AccessTools.FieldRefAccess<UT_Spin, Quaternion>("initialRotation");
         private static readonly AccessTools.FieldRef<UT_Spin, int> s_spinDirection = AccessTools.FieldRefAccess<UT_Spin, int>("dir");
+        private static readonly AccessTools.FieldRef<UT_Spline_ArrayMover, float> s_splineOffset = AccessTools.FieldRefAccess<UT_Spline_ArrayMover, float>("curOffset");
+        private static readonly AccessTools.FieldRef<UT_Spline_ArrayMover, float> s_splineLength = AccessTools.FieldRefAccess<UT_Spline_ArrayMover, float>("splineLength");
         /// <summary>The name ending of the movers that raise Delta Labs' security fields (see <see cref="WKTGatherCheck.IsPassStart"/>).</summary>
         private const string c_security_field_mover = "MovingSecurityZone";
         /// <summary>Movers that woke before the clock was known, to phase once it is.</summary>
@@ -161,6 +164,15 @@ namespace WhiteKnuckleTogether {
                 spin.transform.localRotation = rotation;
             else
                 spin.transform.rotation = rotation;
+            return true;
+        }
+
+        /// <summary>A spline mover's objects take their place from the clock. False when it was not set, leaving the game's own step.</summary>
+        public static bool TryMoveSpline(UT_Spline_ArrayMover mover) {
+            if (!IsActive || CL_GameManager.gMan == null || CL_GameManager.gMan.isPaused) return false;
+            var length = s_splineLength(mover);
+            if (length <= 0f) return false;
+            s_splineOffset(mover) = Mathf.Repeat(WKTSharedClock.GetTime() * mover.speed / length, 1f);
             return true;
         }
 

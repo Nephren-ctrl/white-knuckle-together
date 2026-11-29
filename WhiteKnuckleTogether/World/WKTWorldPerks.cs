@@ -12,7 +12,9 @@ namespace WhiteKnuckleTogether {
     /// host's own already do.
     /// <list type="bullet">
     /// <item>The shared goo goes as fast or as slow as everyone's mass buffs make it (Mass Damper, Employee Retention and
-    /// Motivator, Paranoia, and the same buffs from items or events), and their mass controller perks.</item>
+    /// Motivator, Paranoia, and the same buffs from items or events), and their mass controller perks. A perk limiting how
+    /// far the goo falls behind its player holds it close below whoever has it. shortcut: that limit is only read from
+    /// perks, not from items or events; report it with the mass buffs if one of those ever gives it.</item>
     /// <item>Item spawners (Friends Upstairs' briefcases) and hunters (Binding: Hunted) spawn by each player who has them,
     /// on the host, so everyone sees them. Clients never run their own copies.</item>
     /// </list>
@@ -69,34 +71,58 @@ namespace WhiteKnuckleTogether {
                     otherResist += mass.y;
                     otherSlow += mass.z;
                 }
+                var limit = 0f;
                 foreach (var pair in perks) {
                     var perk = WKTPerkAssets.Get(pair.Key);
                     if (perk == null) continue;
                     if (!reported)
                         AddMassBuffs(perk, pair.Value, ref otherSpeed, ref otherResist, ref otherSlow);
+                    limit += GetPerkBuff(perk, pair.Value, WKTWorldPerkMath.MASS_LIMIT_BUFF);
                     RunModules(perk, playerId, position, ref controller);
                     if (!HasFlag(perk, c_hunt_flag) || position.y <= leashHeight) continue;
                     leashHeight = position.y;
                     leashTarget = position;
                 }
+                if (limit > 0f)
+                    ApplyLeash(position, limit + WKTWorldPerkMath.LIMIT_MARGIN);
             }
             ApplyMass(player, otherSpeed, otherResist, otherSlow, controller);
             if (!float.IsNegativeInfinity(leashHeight))
-                ApplyLeash(leashTarget);
+                ApplyLeash(leashTarget, WKTWorldPerkMath.HUNT_LEASH);
         }
 
         private static bool HasFlag(Perk perk, string flag) => perk.flags != null && perk.flags.Contains(flag);
 
         /// <summary>
-        /// Binding: Hunted's leash for another player who has it (the game's <c>DEN_DeathFloor.Update</c> only follows the
-        /// local player): the goo never stays more than its leash below them. The shared goo carries it to everyone.
+        /// Binding: Hunted's leash, or a mass distance limit, for another player who has it (the game's
+        /// <c>DEN_DeathFloor.Update</c> only follows the local player): the goo never stays more than <paramref name="leash"/>
+        /// below them. The shared goo carries it to everyone.
         /// </summary>
-        private static void ApplyLeash(Vector3 hunted) {
+        private static void ApplyLeash(Vector3 target, float leash) {
             var goo = DEN_DeathFloor.instance;
             if (goo == null) return;
             var gooTransform = goo.transform;
-            if (WKTWorldPerkMath.IsBeyondLeash(hunted.y, gooTransform.position.y))
-                gooTransform.position = hunted - Vector3.up * WKTWorldPerkMath.HUNT_LEASH;
+            if (WKTWorldPerkMath.IsBeyondLeash(target.y, gooTransform.position.y, leash))
+                gooTransform.position = target - Vector3.up * leash;
+        }
+
+        /// <summary>One buff of a perk, scaled by its stacks as the game scales them.</summary>
+        private static float GetPerkBuff(Perk perk, int stack, string id) {
+            if (!perk.useBuff) return 0f;
+            var sum = 0f;
+            if (perk.buff?.buffs != null) {
+                var multiplier = GetStackMultiplier(perk, stack) * perk.buffMultiplier;
+                foreach (var buff in perk.buff.buffs) {
+                    if (buff.id == id)
+                        sum += buff.amount * multiplier;
+                }
+            }
+            if (!perk.useBaseBuff || perk.baseBuff?.buffs == null) return sum;
+            foreach (var buff in perk.baseBuff.buffs) {
+                if (buff.id == id)
+                    sum += buff.amount;
+            }
+            return sum;
         }
 
         /// <summary>Sums a perk's mass buffs, scaled by its stacks as the game scales them.</summary>

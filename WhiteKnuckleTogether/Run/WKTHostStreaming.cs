@@ -102,7 +102,7 @@ namespace WhiteKnuckleTogether {
             var last = tracker[tracker.Count - 1];
             var lastLevel = last.GetLevel();
             if (!s_remoteLevels.Contains(last) || last.stopLevel || lastLevel == null || lastLevel.IsPausingGeneration()) return;
-            var parameters = new WorldLoader.GenerationParameters { lastRegion = lastLevel.region, seedOffset = 1 };
+            var parameters = new WorldLoader.GenerationParameters { lastRegion = lastLevel.region };
             WKT.Instance.Logger.LogInfo($"A remote player reached the last level {lastLevel.name}. Continuing generation.");
             loader.UnloadPreviousLevels(UNLOAD_KEEP_BELOW);
             loader.StartCoroutine(s_generateLevels(loader, branch!, parameters));

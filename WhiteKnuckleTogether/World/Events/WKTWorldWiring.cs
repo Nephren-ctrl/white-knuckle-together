@@ -21,7 +21,12 @@ namespace WhiteKnuckleTogether {
         private static readonly string[] s_localTypeNames = {
             nameof(ENT_Player), nameof(Inventory), nameof(CL_UIManager), nameof(CL_CameraControl), nameof(FXManager),
             nameof(UT_ZoneTitler), nameof(UT_AudioActivationZone), nameof(UT_CameraTakeover), nameof(UT_ItemDumper),
-            nameof(UT_Teleport), nameof(UT_SeamlessTeleporter), nameof(ENV_JumpPad)
+            nameof(UT_Teleport), nameof(UT_SeamlessTeleporter), nameof(ENV_JumpPad),
+            // Pushes, hurts, perks, buffs and locks the local player: only whoever set its trigger off, as in singleplayer.
+            nameof(UT_AddForceToPlayer), nameof(UT_DamagePlayer), nameof(UT_PerkGiver), nameof(UT_BuffPlayer), nameof(UT_PlayerController),
+            nameof(UT_PlayerTakeOver),
+            // The run's state: reaching the Core's win trigger finishes the run for whoever reached it.
+            nameof(UT_GameStateController)
         };
         /// <summary>
         /// <c>OS_</c> is the in-world computers: using one moves, locks and films the local player, so it opens only for whoever
@@ -77,10 +82,27 @@ namespace WhiteKnuckleTogether {
         /// <summary>
         /// Whether a door is a gate the group must pass together: open from the start, and closed by a trigger the players
         /// walk into once they are through. A door the same trigger also opens is a walk-up door, which opens for whoever comes
-        /// near, such as the airlock at the top of the Nest safe area's elevator shaft.
+        /// near, such as the airlock at the top of the Nest safe area's elevator shaft. Since v0.70 a door also closes through
+        /// its <c>Activatable</c> calls.
         /// </summary>
         public static bool IsGateWiring(bool doorStartsOpen, string methodName, bool triggeredByPlayers, bool triggerOpensIt) =>
-            doorStartsOpen && triggeredByPlayers && !triggerOpensIt && (methodName == nameof(UT_Door.Close) || methodName == nameof(UT_Door.Toggle));
+            doorStartsOpen && triggeredByPlayers && !triggerOpensIt && methodName is nameof(UT_Door.Close) or nameof(UT_Door.Toggle) or nameof(UT_Door.Deactivate)
+                or nameof(UT_Door.ToggleActivated);
+
+        /// <summary>Whether a listener opens a door, directly or through its <c>Activatable</c> call.</summary>
+        public static bool IsDoorOpenWiring(string methodName) => methodName is nameof(UT_Door.Open) or nameof(UT_Door.Activate);
+
+        /// <summary>
+        /// Whether calling <paramref name="methodName"/> on a <see cref="UT_Toggle"/> can run its deactivate event
+        /// (<paramref name="deactivates"/>) or its activate event: what a trigger's switch closes doors through (the Core's
+        /// bulkheads).
+        /// </summary>
+        public static bool ToggleRuns(string methodName, bool deactivates) => methodName switch {
+            nameof(UT_Toggle.Deactivate) => deactivates,
+            nameof(UT_Toggle.Activate) => !deactivates,
+            nameof(UT_Toggle.Toggle) or nameof(UT_Toggle.ToggleActivated) or nameof(UT_Toggle.SetState) => true,
+            _ => false
+        };
 
         /// <summary>
         /// Door animators known to open again when their bool is set back, checked in the game's assets: the silo doors'

@@ -16,8 +16,19 @@ namespace WhiteKnuckleTogether {
     /// </summary>
     internal sealed class WKTPlayerShots {
         private const int c_max_cosmetic = 256;
+        /// <summary>How close to its thrower a boomerang is caught (<c>Projectile_Boomerang.ReturnUpdate</c>).</summary>
+        private const float c_catch_distance = 1.5f;
+        /// <summary>How far from its thrower a boomerang turns back by itself.</summary>
+        private const float c_return_distance = 100f;
+        /// <summary>How long after the throw a boomerang can be caught without having turned back.</summary>
+        private const float c_early_catch_seconds = 0.25f;
         private static readonly AccessTools.FieldRef<Projectile, Vector3> s_velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("velocity");
+        private static readonly AccessTools.FieldRef<Projectile_Boomerang, float> s_returnTime = AccessTools.FieldRefAccess<Projectile_Boomerang, float>("curReturnTime");
+        private static readonly Action<Projectile_Boomerang> s_startReturn =
+            AccessTools.MethodDelegate<Action<Projectile_Boomerang>>(AccessTools.Method(typeof(Projectile_Boomerang), "StartReturn"));
         private static readonly HashSet<Projectile> s_cosmetic = new();
+        /// <summary>Who threw each boomerang shown here.</summary>
+        private static readonly Dictionary<Projectile_Boomerang, byte> s_throwers = new();
         private static readonly HashSet<string> s_unshown = new();
         private readonly WKTWorldSync m_sync;
         private readonly WKTNetwork m_network;
@@ -32,7 +43,53 @@ namespace WhiteKnuckleTogether {
         /// <summary>Whether a projectile is another player's shot shown here, which must never hit anything.</summary>
         public static bool IsCosmetic(Projectile projectile) => s_cosmetic.Count != 0 && s_cosmetic.Contains(projectile);
 
-        public static void ClearCosmetic() => s_cosmetic.Clear();
+        /// <summary>The scissors throwing while their <c>Throw</c> runs here, else null.</summary>
+        public static HandItem? Throwing { get; set; }
+
+        public static void ClearCosmetic() {
+            s_cosmetic.Clear();
+            s_throwers.Clear();
+        }
+
+        /// <summary>
+        /// Instead of a boomerang's own return, for another player's shown here: the game's follows the local player's aim and
+        /// flies back to and gives itself to them. This one follows its thrower's aim as shown here, turns back as the game's
+        /// does, flies to its thrower and is gone on reaching them. False skips the game's.
+        /// </summary>
+        public static bool BeforeBoomerangReturn(Projectile_Boomerang boomerang) {
+            if (!IsCosmetic(boomerang)) return true;
+            if (!s_throwers.TryGetValue(boomerang, out var thrower) || !WKTPlayerPositions.TryGetRemotePosition(thrower, out var target)) {
+                Remove(boomerang);
+                return false;
+            }
+            var position = boomerang.transform.position;
+            var distance = Vector3.Distance(target, position);
+            if (!boomerang.returning && (distance > c_return_distance || s_returnTime(boomerang) > boomerang.returnTimer)) {
+                s_startReturn(boomerang);
+                return false;
+            }
+            if ((boomerang.returning || s_returnTime(boomerang) > c_early_catch_seconds) && distance < c_catch_distance) {
+                Remove(boomerang);
+                return false;
+            }
+            var velocity = s_velocity(boomerang);
+            if (boomerang.returning)
+                s_velocity(boomerang) = Vector3.Lerp(velocity.normalized, (target - position).normalized, Time.deltaTime * boomerang.returnRotate).normalized *
+                                        boomerang.returnSpeed;
+            else if (WKTPlayerSync.Instance != null && WKTPlayerSync.Instance.TryGetRemote(thrower, out var remote)) {
+                // Steers toward where the thrower looks, at its distance from them, as the game's does from the local camera.
+                var head = remote.Head;
+                var aim = head.position + head.forward * Vector3.Distance(head.position, position);
+                s_velocity(boomerang) = Vector3.Lerp(velocity.normalized, (aim - position).normalized, Time.deltaTime * boomerang.camFollow).normalized * boomerang.speed;
+            }
+            return false;
+        }
+
+        private static void Remove(Projectile_Boomerang boomerang) {
+            s_throwers.Remove(boomerang);
+            s_cosmetic.Remove(boomerang);
+            Object.Destroy(boomerang.gameObject);
+        }
 
         /// <summary>Makes a projectile only show, never hitting anything, or makes it hit again.</summary>
         public static void SetCosmetic(Projectile projectile, bool cosmetic) {
@@ -93,6 +150,8 @@ namespace WhiteKnuckleTogether {
             if (prefab == null || !WKTPlayerShotTypes.IsShown(prefab.GetType())) return;
             var instance = Object.Instantiate(prefab, WKTWorldOffset.FromWire(shot.Position, WKTWorldOffset.Get()), shot.Rotation);
             SetCosmetic(instance, true);
+            if (instance is Projectile_Boomerang boomerang)
+                s_throwers[boomerang] = shot.Shooter;
             // Initialize scales its direction by the prefab's speed; the shot carries the velocity itself.
             instance.Initialize(instance.speed > 0f ? shot.Velocity / instance.speed : shot.Velocity);
         }

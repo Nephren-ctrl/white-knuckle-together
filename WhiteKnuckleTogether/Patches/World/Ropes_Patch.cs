@@ -22,10 +22,15 @@ namespace WhiteKnuckleTogether {
     /// <summary>A rope another machine simulates shows that machine's state instead of simulating itself.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_Rope), "FixedUpdate")]
     internal sealed class RopeFixedUpdate_Patch {
+        private static readonly AccessTools.FieldRef<ENV_Rope, bool> s_jumped = AccessTools.FieldRefAccess<ENV_Rope, bool>("hasJumpedThisFrame");
+
         [UsedImplicitly]
         private static bool Prefix(ENV_Rope __instance) {
             var sync = WKTWorldSync.Instance;
-            return sync == null || sync.Ropes.BeforeFixedUpdate(__instance);
+            if (sync == null || sync.Ropes.BeforeFixedUpdate(__instance)) return true;
+            // The game clears it at the top of FixedUpdate (since v0.70); left set, jumping off would push only the first time.
+            s_jumped(__instance) = false;
+            return false;
         }
     }
 

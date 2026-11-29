@@ -294,6 +294,10 @@ namespace WhiteKnuckleTogether {
             try {
                 Fields.Presses(button) = state.Presses;
                 button.hasBeenPressed = state.HasBeenPressed;
+                // What SetInteractable plays on turning a button on or off (since v0.70).
+                var sound = state.IsActive == button.active ? null : state.IsActive ? button.activateSound : button.deactivateSound;
+                if (sound != null)
+                    AudioManager.PlaySound(sound, button.transform.position);
                 button.active = state.IsActive;
                 if (state.IsJustPressed) {
                     AudioManager.PlaySound(button.pressSound, button.transform.position);

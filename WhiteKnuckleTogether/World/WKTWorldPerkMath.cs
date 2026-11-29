@@ -4,6 +4,10 @@ namespace WhiteKnuckleTogether {
         public const string MASS_SPEED_BUFF = "massSpeedMult";
         public const string MASS_RESIST_BUFF = "massResist";
         public const string MASS_SLOW_BUFF = "massSlow";
+        /// <summary>Since v0.70: the goo never falls further below its player than this buff plus <see cref="LIMIT_MARGIN"/>.</summary>
+        public const string MASS_LIMIT_BUFF = "limitMassDistance";
+        /// <summary>What <c>DEN_DeathFloor.Update</c> adds to <see cref="MASS_LIMIT_BUFF"/>.</summary>
+        public const float LIMIT_MARGIN = 2f;
         /// <summary>How far below a hunted player the goo may fall behind (<c>DEN_DeathFloor.Update</c>).</summary>
         public const float HUNT_LEASH = 40f;
 
@@ -16,7 +20,7 @@ namespace WhiteKnuckleTogether {
             (1f + localSpeed + otherSpeed) / (1f + localSpeed) * ((1f + localResist) / (1f + localResist + otherResist)) *
             ((1f + localSlow) / (1f + localSlow + otherSlow));
 
-        /// <summary>Whether a hunted player at <paramref name="playerHeight"/> is further above the goo than its leash allows.</summary>
-        public static bool IsBeyondLeash(float playerHeight, float gooHeight) => playerHeight - gooHeight > HUNT_LEASH;
+        /// <summary>Whether a player at <paramref name="playerHeight"/> is further above the goo than <paramref name="leash"/> allows.</summary>
+        public static bool IsBeyondLeash(float playerHeight, float gooHeight, float leash) => playerHeight - gooHeight > leash;
     }
 }

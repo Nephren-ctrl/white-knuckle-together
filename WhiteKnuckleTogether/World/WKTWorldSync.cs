@@ -123,12 +123,14 @@ namespace WhiteKnuckleTogether {
         public WKTTouchKills TouchKills { get; private set; } = null!;
         public WKTViewerCreatures Viewers { get; private set; } = null!;
         public WKTMotherWrath MotherWrath { get; private set; } = null!;
+        public WKTGantryFights GantryFights { get; private set; } = null!;
         public WKTPlayerPerks Perks { get; private set; } = null!;
         public WKTPlayerInventories Inventories { get; private set; } = null!;
         public WKTEnemyShots EnemyShots { get; private set; } = null!;
         public WKTRecyclers Recyclers { get; private set; } = null!;
         public WKTRhoAltars RhoAltars { get; private set; } = null!;
         public WKTHazardSync Hazards { get; private set; } = null!;
+        public WKTDeathwalls Deathwalls { get; private set; } = null!;
         public WKTLadderSecret Ladder { get; private set; } = null!;
         public WKTEventSpawns EventSpawns { get; private set; } = null!;
 
@@ -163,12 +165,14 @@ namespace WhiteKnuckleTogether {
             TouchKills = new WKTTouchKills(this, m_network);
             Viewers = new WKTViewerCreatures(this, m_network);
             MotherWrath = new WKTMotherWrath(this, m_network);
+            GantryFights = new WKTGantryFights(this, m_network);
             Perks = new WKTPlayerPerks(this, m_network);
             Inventories = new WKTPlayerInventories(this, m_network);
             EnemyShots = new WKTEnemyShots(this, m_network);
             Recyclers = new WKTRecyclers(this, m_network);
             RhoAltars = new WKTRhoAltars(this);
             Hazards = new WKTHazardSync(this, m_network);
+            Deathwalls = new WKTDeathwalls(this, m_network);
             Ladder = new WKTLadderSecret(this, m_network);
             EventSpawns = new WKTEventSpawns(this, m_network);
             m_platformZones = new WKTPlatformZones(m_platforms);
@@ -219,6 +223,7 @@ namespace WhiteKnuckleTogether {
             messages.Register(WKTMessageId.ProjectileStuck, EnemyShots.OnStuck);
             messages.Register(WKTMessageId.ProjectileGone, EnemyShots.OnGone);
             messages.Register(WKTMessageId.HazardCall, Hazards.OnHazardCall);
+            messages.Register(WKTMessageId.DeathwallStates, Deathwalls.OnStates);
             messages.Register(WKTMessageId.VentOpened, Ladder.OnVentOpened);
             messages.Register(WKTMessageId.LadderNightmare, Ladder.OnNightmareAttack);
             messages.Register(WKTMessageId.ItemConsume, OnItemConsume);
@@ -250,6 +255,7 @@ namespace WhiteKnuckleTogether {
             messages.Register(WKTMessageId.MotherEnrage, MotherWrath.OnEnrage);
             messages.Register(WKTMessageId.MotherLine, MotherWrath.OnLine);
             messages.Register(WKTMessageId.MotherGlare, MotherWrath.OnGlare);
+            messages.Register(WKTMessageId.GantryReach, GantryFights.OnReach);
             messages.Register(WKTMessageId.EntityInteraction, Events.OnInteraction);
             messages.Register(WKTMessageId.PlayerPerks, Perks.OnPerks);
             messages.Register(WKTMessageId.PlayerMassBuffs, Perks.OnMassBuffs);
@@ -291,6 +297,7 @@ namespace WhiteKnuckleTogether {
             Recyclers.Clear();
             RhoAltars.Clear();
             Hazards.Clear();
+            Deathwalls.Clear();
             Ladder.Clear();
             EventSpawns.Clear();
             WKTSharedMotion.Reset();
@@ -326,6 +333,7 @@ namespace WhiteKnuckleTogether {
             messages.Unregister(WKTMessageId.ProjectileStuck);
             messages.Unregister(WKTMessageId.ProjectileGone);
             messages.Unregister(WKTMessageId.HazardCall);
+            messages.Unregister(WKTMessageId.DeathwallStates);
             messages.Unregister(WKTMessageId.VentOpened);
             messages.Unregister(WKTMessageId.LadderNightmare);
             messages.Unregister(WKTMessageId.ItemConsume);
@@ -357,6 +365,7 @@ namespace WhiteKnuckleTogether {
             messages.Unregister(WKTMessageId.MotherEnrage);
             messages.Unregister(WKTMessageId.MotherLine);
             messages.Unregister(WKTMessageId.MotherGlare);
+            messages.Unregister(WKTMessageId.GantryReach);
             messages.Unregister(WKTMessageId.EntityInteraction);
             messages.Unregister(WKTMessageId.PlayerPerks);
             messages.Unregister(WKTMessageId.PlayerMassBuffs);
@@ -396,6 +405,7 @@ namespace WhiteKnuckleTogether {
             Inventories.Update(now);
             EnemyShots.Update();
             Hazards.Update();
+            Deathwalls.Update();
             WKTSharedMotion.Update();
             ApplyPuppetPoses(now);
             Presentation.Update(now);
@@ -831,7 +841,8 @@ namespace WhiteKnuckleTogether {
 
         private static WKTEntityEvent ToWire(ushort handle, Damageable.DamageInfo info) =>
             WKTEntityEvent.Damage(handle, Mathf.Clamp(info.amount, 0f, WKTWire.MAX_AMOUNT), info.type, WKTWorldOffset.ToWire(info.position, WKTWorldOffset.Get()),
-                info.force, info.direction, WKTEntityEvent.TagsToSend(info.tags, info.type));
+                info.force, info.direction, WKTEntityEvent.TagsToSend(info.tags, info.type),
+                info.hitEffects is { } effects ? WKTEntityEvent.EffectsOf(effects.fire, effects.wet, effects.shock) : default);
 
         /// <summary>
         /// Sends a hit to <paramref name="player"/>, or to the host when null. The dealer is who hit it: the host replaces it
@@ -875,6 +886,8 @@ namespace WhiteKnuckleTogether {
             info.force = hit.Force;
             info.direction = hit.Direction;
             info.sourceEntity = source;
+            if (hit.Effects != Vector3.zero)
+                info.hitEffects = new GameEntity.EntityEffects { fire = hit.Effects.x, wet = hit.Effects.y, shock = hit.Effects.z };
             m_forwardDealer = dealer;
             m_forwardByPlayer = byPlayer;
             try {

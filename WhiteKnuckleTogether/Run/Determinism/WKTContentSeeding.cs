@@ -134,17 +134,16 @@ namespace WhiteKnuckleTogether {
 
         /// <summary>
         /// Counts a generation of <paramref name="branchId"/> and gives the <see cref="WorldLoader.seed"/> it should start
-        /// from, which it then moves forward by <paramref name="seedOffset"/> itself. False for the very first generation of
-        /// the run, which uses the run's preset seed as the game does.
+        /// from. False for the very first generation of the run, which uses the run's preset seed as the game does.
         /// </summary>
-        public static bool TryGetGenerationSeed(string? branchId, int seedOffset, out int seed) {
+        public static bool TryGetGenerationSeed(string? branchId, out int seed) {
             seed = 0;
             if (s_streams == null) return false;
             var key = branchId ?? string.Empty;
             s_generationCounts.TryGetValue(key, out var count);
             s_generationCounts[key] = count + 1;
             if (s_generationCounts.Count == 1 && count == 0) return false;
-            seed = GetGenerationSeed(s_runKey, key, count) - seedOffset;
+            seed = GetGenerationSeed(s_runKey, key, count);
             return true;
         }
 
@@ -184,6 +183,12 @@ namespace WhiteKnuckleTogether {
         public static bool TryGetKey(Component component, out ulong key) {
             key = 0;
             return s_streams != null && s_streams.TryGetKey(component.GetInstanceID(), out key);
+        }
+
+        /// <summary>The key of any keyed component on <paramref name="transform"/>, the same on every machine.</summary>
+        public static bool TryGetObjectKey(Transform transform, out ulong key) {
+            key = 0;
+            return s_streams != null && TryGetAnyKey(transform, s_streams, out key);
         }
 
         /// <summary>The key of a keyed level, the same on every machine.</summary>

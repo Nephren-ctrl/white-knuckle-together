@@ -122,6 +122,49 @@ namespace WhiteKnuckleTogether {
         private static bool Prefix() => WKTProgressionLock.ShouldRunOriginal("CL_SaveManager.DeleteSessionSave");
     }
 
+    /// <summary>
+    /// Pays from the meta roach bank into the run (since v0.70 the item printer's and facility upgrades' first payer). Locked,
+    /// nothing is taken from the bank: the run's own roaches pay.
+    /// </summary>
+    [WKTCriticalPatch(WKTPatchCategory.ProgressionSink), HarmonyPatch(typeof(CL_GameManager), nameof(CL_GameManager.WithdrawRoachesFromGlobalBank))]
+    internal sealed class GameManagerWithdrawRoachesFromGlobalBank_Patch {
+        [UsedImplicitly]
+        private static bool Prefix(ref int __result) {
+            if (WKTProgressionLock.ShouldRunOriginal("CL_GameManager.WithdrawRoachesFromGlobalBank")) return true;
+            __result = 0;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Owns a facility upgrade (and pays for it). Since v0.70 the Core's break room has an upgrade console a run can buy from.
+    /// Locked, nothing is owned or paid (see <see cref="FacilityCardPurchase_Patch"/> for what the player is told).
+    /// </summary>
+    [WKTCriticalPatch(WKTPatchCategory.ProgressionSink),
+     HarmonyPatch(typeof(FacilityUpgrade), nameof(FacilityUpgrade.Purchase), typeof(StatManager.SaveData.Facility))]
+    internal sealed class FacilityUpgradePurchase_Patch {
+        [UsedImplicitly]
+        private static bool Prefix() => WKTProgressionLock.ShouldRunOriginal("FacilityUpgrade.Purchase(Facility)");
+    }
+
+    /// <summary>The main menu's way of owning a facility upgrade. See <see cref="FacilityUpgradePurchase_Patch"/>.</summary>
+    [WKTCriticalPatch(WKTPatchCategory.ProgressionSink), HarmonyPatch(typeof(FacilityUpgrade), nameof(FacilityUpgrade.Purchase), typeof(string))]
+    internal sealed class FacilityUpgradePurchaseById_Patch {
+        [UsedImplicitly]
+        private static bool Prefix() => WKTProgressionLock.ShouldRunOriginal("FacilityUpgrade.Purchase(string)");
+    }
+
+    /// <summary>A facility console in a multiplayer run refuses to sell upgrades, instead of showing one bought that never was.</summary>
+    [HarmonyPatch(typeof(App_Facility_Card), nameof(App_Facility_Card.PurchaseUpgrade))]
+    internal sealed class FacilityCardPurchase_Patch {
+        [UsedImplicitly]
+        private static bool Prefix() {
+            if (!WKTProgressionLock.IsLocked) return true;
+            WKTToast.Show("Facility upgrades can't be bought in multiplayer.");
+            return false;
+        }
+    }
+
     /// <summary>Writes a speedrun record file.</summary>
     [WKTCriticalPatch(WKTPatchCategory.ProgressionSink), HarmonyPatch(typeof(SpeedrunManager), nameof(SpeedrunManager.SaveLog))]
     internal sealed class SpeedrunManagerSaveLog_Patch {
