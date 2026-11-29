@@ -9,13 +9,12 @@ namespace WhiteKnuckleTogether {
     public sealed class WKTPlugin : BaseUnityPlugin {
         public const string GUID = "danon5.WhiteKnuckleTogether";
         public const string NAME = "White Knuckle Together";
-        public const string VERSION = "0.2.6";
+        public const string VERSION = "0.2.7";
         private readonly Harmony m_harmony = new(GUID);
 
         internal static WKTConfig? ModConfig { get; private set; }
         /// <summary>
-        /// False if any <see cref="WKTCriticalPatchAttribute"/> patch failed to apply. Multiplayer must not start then,
-        /// since progression could leak or worlds could desync.
+        /// False if any patch failed to apply. The mod then removes all its patches, so the game runs as it ships.
         /// </summary>
         internal static bool IsMultiplayerAvailable { get; private set; }
 
@@ -48,13 +47,16 @@ namespace WhiteKnuckleTogether {
                     Logger.LogError(string.Format("Failed to apply {0}patch {1}: {2}", isCritical ? "critical " : string.Empty, type.Name, e));
                 }
             }
-            IsMultiplayerAvailable = criticalFailed == 0;
-            if (failed == 0)
+            if (failed == 0) {
+                IsMultiplayerAvailable = true;
                 Logger.LogMessage(string.Format("Applied {0} patches.", applied));
-            else
-                Logger.LogError(string.Format("Applied {0} patches, {1} failed ({2} critical).", applied, failed, criticalFailed));
-            if (!IsMultiplayerAvailable)
-                Logger.LogError("Multiplayer is disabled because a critical patch failed. Singleplayer is unaffected.");
+                return;
+            }
+            // A patch that no longer fits the game means the game changed under the mod: leave the game exactly as it ships.
+            m_harmony.UnpatchSelf();
+            gameObject.AddComponent<WKTDisabledNotice>();
+            Logger.LogError(string.Format("{0} of {1} patches failed ({2} critical). The mod is switched off and every patch was removed: the game runs unmodded.",
+                failed, applied + failed, criticalFailed));
         }
     }
 }

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using JetBrains.Annotations;
@@ -11,16 +10,15 @@ namespace WhiteKnuckleTogether {
     /// </summary>
     [HarmonyPatch(typeof(App_PerkPage), "GenerateCards")]
     internal sealed class PerPlayerPerks_Patch {
-        private static readonly AccessTools.FieldRef<App_PerkPage, Random> s_rng = AccessTools.FieldRefAccess<App_PerkPage, Random>("rng");
+        private static readonly AccessTools.FieldRef<App_PerkPage, PcgRandom> s_rng = AccessTools.FieldRefAccess<App_PerkPage, PcgRandom>("rng");
         private static readonly HashSet<int> s_seeded = new();
 
         [UsedImplicitly]
         private static void Prefix(App_PerkPage __instance) {
             var network = WKT.InstanceOrNull?.Network;
             if (network is not { IsMultiplayerRun: true } || network.LocalPlayer is not { } local || !s_seeded.Add(__instance.GetInstanceID())) return;
-            var shared = s_rng(__instance);
-            if (shared == null) return;
-            s_rng(__instance) = new Random(WKTPerkSeeds.ForPlayer(shared.Next(), local.Id));
+            ref var rng = ref s_rng(__instance);
+            rng = new PcgRandom { inc = (uint)WKTPerkSeeds.ForPlayer(rng.Next(), local.Id) };
         }
     }
 

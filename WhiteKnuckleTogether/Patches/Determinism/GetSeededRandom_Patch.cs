@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using JetBrains.Annotations;
 using UnityEngine;
@@ -35,5 +39,18 @@ namespace WhiteKnuckleTogether {
             __result = new PcgRandom { inc = WKTStableHash.Mix(key, s_salt) };
             return false;
         }
+
+        // The game mixes this machine's revive count into the seed, which differs per player: multiplayer leaves it out.
+        [UsedImplicitly]
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) {
+            var list = new List<CodeInstruction>(instructions);
+            var revives = list.FindIndex(i => i.opcode == OpCodes.Ldstr && (string)i.operand == "revives");
+            var getValue = revives < 0 ? -1 : list.FindIndex(revives, i => i.opcode == OpCodes.Callvirt && i.operand is MethodInfo { Name: "GetValue" });
+            if (getValue < 0) throw new InvalidOperationException("CL_GameManager.GetSeededRandom no longer reads the revives statistic.");
+            list.Insert(getValue + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GetSeededRandom_Patch), nameof(SharedRevives))));
+            return list;
+        }
+
+        private static object? SharedRevives(object? revives) => WKTContentSeeding.IsActive ? null : revives;
     }
 }
