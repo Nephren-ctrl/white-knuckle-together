@@ -39,11 +39,13 @@ namespace WhiteKnuckleTogether {
         private const string c_diver_root = "HadalDiver_Root";
         /// <summary>
         /// <c>UT_Timer</c> fires by itself on every machine, at times that drift apart, such as Delta Labs' power fluctuation
-        /// switching lights and turrets. Only the host's timers fire; clients run what the host's did.
+        /// switching lights and turrets. Only the host's timers fire; clients run what the host's did. <c>UT_InsertableItem</c>
+        /// is a slot taking a held powercell, floppy or eye: what it switches on (the Nest loader's cells, which count toward
+        /// its exit) is the world's.
         /// </summary>
         private static readonly Type[] s_inputTypes = {
             typeof(UT_TriggerZone), typeof(UT_HandTrigger), typeof(CL_Button), typeof(CL_HoldButton), typeof(UT_Timer), typeof(UT_RandomTimer),
-            typeof(CL_HoldLever), typeof(CL_ToggleButton)
+            typeof(CL_HoldLever), typeof(CL_ToggleButton), typeof(UT_InsertableItem)
         };
         private static readonly List<(UnityEventBase Event, string Name)> s_inputEvents = new();
         private static readonly Dictionary<Type, OnceFields> s_onceFields = new();
@@ -220,6 +222,8 @@ namespace WhiteKnuckleTogether {
             level.GetComponentsInChildren(true, m_behaviourScratch);
             WKTComputerLevers.Collect(level, m_computerLevers);
             foreach (var behaviour in m_behaviourScratch) {
+                if (behaviour is UT_ItemInteractor interactor)
+                    IndexDoorReaders(interactor, levelId, level);
                 if (behaviour == null || (Array.IndexOf(s_inputTypes, behaviour.GetType()) < 0 && !IsDoorDamage(behaviour) && !IsDoorGrab(behaviour) && !IsLevelPickup(behaviour) &&
                                            !IsLoadingController(behaviour) && behaviour is not DEN_Mother)) continue;
                 // A creature's own buttons run on the machine simulating it (see WKTEntityEvents). A computer's lever is each
@@ -250,7 +254,7 @@ namespace WhiteKnuckleTogether {
         /// doors its trigger closes behind the players. A listener that closes a gate belongs to the grouping, so the event
         /// itself never runs it.
         /// </summary>
-        private void IndexInput(MonoBehaviour input, int levelId, M_Level level) {
+        private void IndexInput(MonoBehaviour input, int levelId, M_Level level, bool wholeController = false) {
             if (!WKTContentSeeding.TryGetKey(input, out var key)) return;
             CollectInputEvents(input, s_inputEvents);
             var zone = input as UT_TriggerZone;
@@ -260,7 +264,7 @@ namespace WhiteKnuckleTogether {
             for (var index = 0; index < s_inputEvents.Count && index <= byte.MaxValue; index++) {
                 var (unityEvent, name) = s_inputEvents[index];
                 if (unityEvent == null || (input is Item_Object && name != nameof(Item_Object.pickupEvent)) || (input is CL_Handhold && !IsHandholdInputEvent(unityEvent, name)) ||
-                    (input is UT_EventController && !WKTGatherCheck.IsLoading(unityEvent)) || (input is DEN_Mother && name != nameof(DEN_Mother.angerEvent))) continue;
+                    (input is UT_EventController && !wholeController && !WKTGatherCheck.IsLoading(unityEvent)) || (input is DEN_Mother && name != nameof(DEN_Mother.angerEvent))) continue;
                 var count = unityEvent.GetPersistentEventCount();
                 var masks = default(WKTListenerMasks);
                 var drivesGoo = false;
@@ -476,6 +480,32 @@ namespace WhiteKnuckleTogether {
             if (behaviour is not UT_EventController { events: { } containers }) return false;
             foreach (var container in containers) {
                 if (container?.playEvents != null && WKTGatherCheck.IsLoading(container.playEvents)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A reader that opens a door for an item, such as the Core's keycard readers: using the item plays a sequence
+        /// (<c>interactEvent</c> → <c>UT_EventController.PlayAllEvents</c> → <c>UT_PlayEvents</c> → door). Whoever uses the item
+        /// sets it off on their machine, so the sequence goes through the host like a button's. A reader that hands something
+        /// out, such as a vending machine's, stays with whoever used it.
+        /// </summary>
+        private void IndexDoorReaders(UT_ItemInteractor interactor, int levelId, M_Level level) {
+            if (interactor.interactEvent == null || interactor.GetComponentInParent<Denizen>(true) != null) return;
+            var count = interactor.interactEvent.GetPersistentEventCount();
+            for (var i = 0; i < count; i++) {
+                if (interactor.interactEvent.GetPersistentTarget(i) is UT_EventController controller && PlaysDoorEvents(controller))
+                    IndexInput(controller, levelId, level, true);
+            }
+        }
+
+        private static bool PlaysDoorEvents(UT_EventController controller) {
+            if (controller.events == null) return false;
+            foreach (var container in controller.events) {
+                var count = container?.playEvents?.GetPersistentEventCount() ?? 0;
+                for (var i = 0; i < count; i++) {
+                    if (container!.playEvents.GetPersistentTarget(i) is UT_PlayEvents played && TargetsDoor(played.playEvent, true)) return true;
+                }
             }
             return false;
         }
@@ -934,6 +964,8 @@ namespace WhiteKnuckleTogether {
             if (WKTWorldSync.Instance?.Hazards.AllowsHandholdEvent(reference.Owner, sender.Id) == false) return;
             // A lever that locks on entering a spot was already pulled into it here, by someone else moments before.
             if (LockingLever(reference) is { locked: true }) return;
+            // A slot someone else filled moments before takes nothing more.
+            if (reference.Owner is UT_InsertableItem { active: false }) return;
             if (reference.GroupStart) {
                 if (IsRecentGroupStart(reference)) return;
                 m_groupStarts[(reference.Key, reference.Index)] = Time.unscaledTime;

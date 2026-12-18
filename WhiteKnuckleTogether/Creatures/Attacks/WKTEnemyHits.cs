@@ -110,6 +110,17 @@ namespace WhiteKnuckleTogether {
             return charging ? WKTChargeBits.Encode(true, module!.attacks.IndexOf(current!)) : (byte)0;
         }
 
+        /// <summary>
+        /// Ends every attack of a creature another machine takes over. The game's <c>StopAllAttacks</c> forgets the current
+        /// attack but leaves a charge marked as underway, and its collision check then reads the forgotten attack and throws
+        /// on every touch, before the creature's movement hears of the collision.
+        /// </summary>
+        public static void StopAll(DenizenAttackModule module) {
+            module.StopAllAttacks();
+            if (module is DenizenAttackModule_Basic basic)
+                s_attacking(basic) = false;
+        }
+
         /// <summary>Ends an attack that threw, so its enemy can attack again.</summary>
         public static void ResetAttack(AttackClass attack) {
             s_isAttacking(attack) = false;

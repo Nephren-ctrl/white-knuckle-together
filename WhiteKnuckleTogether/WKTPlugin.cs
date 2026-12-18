@@ -13,7 +13,7 @@ namespace WhiteKnuckleTogether {
     public sealed class WKTPlugin : BaseUnityPlugin {
         public const string GUID = "danon5.WhiteKnuckleTogether";
         public const string NAME = "White Knuckle Together";
-        public const string VERSION = "0.2.8";
+        public const string VERSION = "0.2.9";
         private static readonly Harmony s_harmony = new(GUID);
         private static ManualLogSource? s_logger;
 

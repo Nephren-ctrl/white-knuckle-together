@@ -165,6 +165,9 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
+        /// <summary>Whether <paramref name="self"/> is engaged with a remote player rather than this machine's own.</summary>
+        public static bool EngagesRemote(Component self) => TryGetRemote(self, out _);
+
         /// <summary>Whether <paramref name="self"/> engages a remote player. One static check when not covering every player.</summary>
         private static bool TryGetRemote(Component? self, out WKTPlayerProxy? proxy) {
             proxy = null;

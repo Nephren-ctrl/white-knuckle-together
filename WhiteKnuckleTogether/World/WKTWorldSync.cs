@@ -256,6 +256,8 @@ namespace WhiteKnuckleTogether {
             messages.Register(WKTMessageId.MotherLine, MotherWrath.OnLine);
             messages.Register(WKTMessageId.MotherGlare, MotherWrath.OnGlare);
             messages.Register(WKTMessageId.GantryReach, GantryFights.OnReach);
+            messages.Register(WKTMessageId.GantryDrones, GantryFights.OnDrones);
+            messages.Register(WKTMessageId.GantryShock, GantryFights.OnShock);
             messages.Register(WKTMessageId.EntityInteraction, Events.OnInteraction);
             messages.Register(WKTMessageId.PlayerPerks, Perks.OnPerks);
             messages.Register(WKTMessageId.PlayerMassBuffs, Perks.OnMassBuffs);
@@ -366,6 +368,8 @@ namespace WhiteKnuckleTogether {
             messages.Unregister(WKTMessageId.MotherLine);
             messages.Unregister(WKTMessageId.MotherGlare);
             messages.Unregister(WKTMessageId.GantryReach);
+            messages.Unregister(WKTMessageId.GantryDrones);
+            messages.Unregister(WKTMessageId.GantryShock);
             messages.Unregister(WKTMessageId.EntityInteraction);
             messages.Unregister(WKTMessageId.PlayerPerks);
             messages.Unregister(WKTMessageId.PlayerMassBuffs);
@@ -1247,6 +1251,7 @@ namespace WhiteKnuckleTogether {
             if (identity.Entity != null) {
                 s_puppetEntities.Add(identity.Entity.GetInstanceID());
                 StopAttacks(identity.Entity);
+                WKTGantryFights.OnStopSimulating(identity.Entity);
             }
             // A creature's prop half ticks like any puppet's: the machine simulating the creature runs it.
             if (identity.Prop != null && identity.Prop != identity.Entity)
@@ -1263,7 +1268,7 @@ namespace WhiteKnuckleTogether {
         private static void StopAttacks(GameEntity entity) {
             if (WKTAttackModules.GetField(entity.GetType())?.GetValue(entity) is not DenizenAttackModule module) return;
             try {
-                module.StopAllAttacks();
+                WKTEnemyHits.StopAll(module);
             }
             catch (Exception exception) {
                 WKT.Instance.Logger.LogWarning($"Could not stop {entity.name}'s attacks on handover: {exception.Message}");

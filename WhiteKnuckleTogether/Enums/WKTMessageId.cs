@@ -457,6 +457,16 @@ namespace WhiteKnuckleTogether {
         /// Host to everyone, unreliable, ten times a second: every running death wall in a level (see <see cref="WKTDeathwalls"/>).
         /// Payload: count, then per wall its content key, path point index and wire position.
         /// </summary>
-        DeathwallStates = 126
+        DeathwallStates = 126,
+        /// <summary>
+        /// Client to host, reliable: a gantry the client simulates launched its drones, which the host makes for everyone (see
+        /// <see cref="WKTGantryFights.BeforeDroneCheck"/>). Payload: entity handle.
+        /// </summary>
+        GantryDrones = 127,
+        /// <summary>
+        /// Client to host and host to everyone else, reliable: a gantry's shock went off where it is simulated; each player
+        /// near it is shocked on their own machine (see <see cref="WKTGantryFights.AfterShock"/>). Payload: entity handle.
+        /// </summary>
+        GantryShock = 128
     }
 }
