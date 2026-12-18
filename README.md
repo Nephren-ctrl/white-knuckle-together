@@ -52,7 +52,7 @@ Singleplayer is entirely unaffected.
 
 - Shortcut codes found in a multiplayer world can be entered in a singleplayer world. This is probably undesirable, so I may remove it in the future.
 - Not all shortcuts have been tested.
-- The Nest is mostly untested so far, but in theory the groundwork has been laid for it.
+- The newer the content is, the more buggy it will be.
 
 </details>
 
