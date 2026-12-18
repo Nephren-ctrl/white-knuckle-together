@@ -32,6 +32,9 @@
       <Reference Include="ALINE">
         <HintPath>..\libs\ALINE.dll</HintPath>
       </Reference>
+      <Reference Include="Mono.Cecil">
+        <HintPath>..\libs\Mono.Cecil.dll</HintPath>
+      </Reference>
       <Reference Include="Assembly-CSharp">
         <HintPath>..\libs\Assembly-CSharp.dll</HintPath>
       </Reference>

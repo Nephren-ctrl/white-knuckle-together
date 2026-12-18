@@ -97,6 +97,16 @@ namespace WhiteKnuckleTogether {
         }
     }
 
+    /// <summary>With shared roaches, lost items are only bought back once the host holds the roaches back for them.</summary>
+    [HarmonyPatch(typeof(ENV_ItemRecoverer), nameof(ENV_ItemRecoverer.BuyRecovery))]
+    internal sealed class SharedRoachRecovery_Patch {
+        [UsedImplicitly]
+        private static bool Prefix(ENV_ItemRecoverer __instance) {
+            var roaches = WKTSharedRoaches.Instance;
+            return roaches == null || roaches.BeforePurchase(__instance.recoveryCost, static (machine, _) => ((ENV_ItemRecoverer)machine).BuyRecovery(), __instance);
+        }
+    }
+
     /// <summary>With shared roaches, every change to this machine's roaches goes to the purse (see <see cref="WKTSharedRoaches"/>).</summary>
     [HarmonyPatch(typeof(CL_GameManager), nameof(CL_GameManager.AddRoaches))]
     internal sealed class SharedRoachChange_Patch {

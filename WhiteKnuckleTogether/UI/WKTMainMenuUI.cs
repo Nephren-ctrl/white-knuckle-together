@@ -29,9 +29,9 @@ namespace WhiteKnuckleTogether {
         private const string c_logbook = "Canvas - Screen - Other/Logbook";
         private const string c_settings_menu = "Canvas - Screen - Settings/Settings Menu";
         private const string c_settings_video = "SettingsParent/Settings Pane/Video Settings/Main Panel/Tab - Video/Column - Video";
-        private const string c_main_tab = "Play Pane - Scroll View Tab - Main";
-        private const string c_main_tab_content = c_main_tab + "/Viewport/Content";
-        private const string c_campaign_button = c_main_tab_content + "/Mode Selection Button - Campaign Variant";
+        private const string c_campaign_gamemode = "Campaign";
+        private const string c_tab_buttons = "Tab Buttons";
+        private const string c_tab_hint_right = "RB";
         private const string c_panel_info_screen = "Pages/Gamemode_Info_Screen";
         private const string c_panel_new_game_tabs = "Pages/Gamemode_NewGame_Screen/Tab Selection Hor";
         private const string c_lobby_player_fab = "LobbyPlayerFab";
@@ -70,12 +70,12 @@ namespace WhiteKnuckleTogether {
         private GameObject? m_playPane;
         private GameObject? m_playTabs;
         private GameObject? m_playTabObjects;
-        private GameObject? m_playModifierList;
-        private GameObject? m_playMutators;
+        private UI_PlayPane? m_playPaneAssets;
+        private UI_GamemodeTab.GamemodeLayoutGroup? m_campaignGroup;
+        private M_Gamemode? m_campaignGamemode;
         private UI_GamemodeScreen? m_playGamemodeScreen;
         private GameObject? m_multiplayerTabs;
         private GameObject? m_multiplayerTabObjects;
-        private GameObject? m_multiplayerModifierList;
         private GameObject? m_multiplayerLobbyVisibility;
         private GameObject? m_multiplayerLobbyName;
         /// <summary>The Host tab's gamemodes. The host options only show while it is the open tab.</summary>
@@ -102,13 +102,13 @@ namespace WhiteKnuckleTogether {
             WKT.Instance.Network.OnPlayerDisconnected += OnNetworkPlayerDisconnected;
             WKT.Instance.Network.OnNetworkStopping += OnNetworkStopping;
             WKT.Instance.Network.OnHostChanged += OnNetworkHostChanged;
-            if (!TryInitializeScreens()) {
-                WKT.Instance.Logger.LogError("Main menu multiplayer UI is unavailable. Screens could not be found.");
+            if (!TryInitializeScreens() || !RunStage("find main menu references", FindMainMenuReferences) || !HasAllReferences()) {
+                DumpHierarchyIfEnabled();
+                SwitchOff();
                 return;
             }
             // Each stage is isolated so a game update breaking one part of the UI cannot take down the others or
             // the vanilla main menu.
-            RunStage("find main menu references", FindMainMenuReferences);
             RunStage("initialize multiplayer gamemodes", InitializeGamemodes);
             RunStage("inject multiplayer UI", InjectMultiplayerUI);
             // Dumped last so the generated templates are included.
@@ -130,13 +130,24 @@ namespace WhiteKnuckleTogether {
             WKT.InstanceOrNull.Network.OnHostChanged -= OnNetworkHostChanged;
         }
 
-        private static void RunStage(string stageName, Action stage) {
+        private static bool RunStage(string stageName, Action stage) {
             try {
                 stage();
+                return true;
             }
             catch (Exception e) {
                 WKT.Instance.Logger.LogError($"Failed to {stageName}: {e}");
+                return false;
             }
+        }
+
+        // Runs before the menu is changed, so only the mod's own objects need removing.
+        private void SwitchOff() {
+            if (m_templateRoot != null)
+                Destroy(m_templateRoot.gameObject);
+            Destroy(WKT.Instance.gameObject);
+            Destroy(gameObject);
+            WKTPlugin.SwitchOff("the main menu isn't laid out the way it expects");
         }
 
         private static void SetActive(GameObject? obj, bool active) {
@@ -252,10 +263,12 @@ namespace WhiteKnuckleTogether {
                     m_playTabs = tabs.gameObject;
                 if (WKTUIPath.TryFind(playPane, "Tab Objects", out var tabObjects))
                     m_playTabObjects = tabObjects.gameObject;
-                if (WKTUIPath.TryFind(playPane, "Modifier List", out var modifierList))
-                    m_playModifierList = modifierList.gameObject;
-                if (WKTUIPath.TryFind(playPane, "Mutators", out var mutators))
-                    m_playMutators = mutators.gameObject;
+                // The game builds its tabs from these in UI_PlayPane.Start, which may not have run yet.
+                if (playPane.TryGetComponent<UI_PlayPane>(out var assets) && assets.tabButtonAsset != null && assets.scrollTabContentTemplate != null &&
+                    assets.sectionBreakAsset != null) {
+                    m_playPaneAssets = assets;
+                    m_campaignGroup = FindCampaignGroup(assets, out m_campaignGamemode);
+                }
             }
             var mainMenuCanvas = GameObject.Find(c_main_menu_canvas);
             if (mainMenuCanvas != null) {
@@ -279,7 +292,6 @@ namespace WhiteKnuckleTogether {
             // The mod's text fields sit beside dropdowns, so they look like them.
             if (m_inputFab != null && m_dropdownFab != null)
                 MatchDropdownStyle(m_inputFab.GetComponent<TMP_InputField>(), m_dropdownFab.GetComponentInChildren<TMP_Dropdown>(true));
-            LogReferenceSummary();
         }
 
         private void InitializeButtonTemplate(Transform logbook) {
@@ -340,15 +352,15 @@ namespace WhiteKnuckleTogether {
             slider.maxValue = 1f;
         }
 
-        private void LogReferenceSummary() {
+        private bool HasAllReferences() {
             const int reference_count = 13;
             s_sb.Clear();
             var found = 0;
             found += AppendIfMissing(m_playPane, "Play Pane");
             found += AppendIfMissing(m_playTabs, "Tabs");
             found += AppendIfMissing(m_playTabObjects, "Tab Objects");
-            found += AppendIfMissing(m_playModifierList, "Modifier List");
-            found += AppendIfMissing(m_playMutators, "Mutators");
+            found += AppendIfMissing(m_playPaneAssets, "Play Pane Assets");
+            found += AppendIfMissing(m_campaignGamemode, "Campaign Gamemode");
             found += AppendIfMissing(m_playGamemodeScreen, "Gamemode Screen");
             found += AppendIfMissing(m_playGameButton, "Play Game Button");
             found += AppendIfMissing(m_standardFont, "Font");
@@ -362,6 +374,7 @@ namespace WhiteKnuckleTogether {
             else
                 WKT.Instance.Logger.LogError($"Main menu UI: {found}/{reference_count} references OK. Missing: {s_sb}.");
             s_sb.Clear();
+            return found == reference_count;
         }
 
         private static int AppendIfMissing(Object? reference, string referenceName) {
@@ -841,18 +854,11 @@ namespace WhiteKnuckleTogether {
         }
 
         private void InitializeGamemodes() {
-            if (m_playTabObjects == null) {
-                WKT.Instance.Logger.LogError("Failed to initialize multiplayer gamemodes. Tab Objects is null.");
+            if (m_campaignGamemode == null) {
+                WKT.Instance.Logger.LogError("Failed to initialize multiplayer campaign. The campaign gamemode was not found.");
                 return;
             }
-            // Campaign
-            if (!WKTUIPath.TryFind<UI_Gamemode_Button>(m_playTabObjects.transform, c_campaign_button, out var campaignButton, true)) return;
-            var originalCampaignGamemode = campaignButton.GetGamemode();
-            if (originalCampaignGamemode == null) {
-                WKT.Instance.Logger.LogError("Failed to initialize multiplayer campaign. Campaign button has no gamemode.");
-                return;
-            }
-            var gamemode = Instantiate(originalCampaignGamemode);
+            var gamemode = Instantiate(m_campaignGamemode);
             gamemode.allowAchievements = false;
             gamemode.allowCheats = false;
             gamemode.allowCompetitive = false;
@@ -913,56 +919,29 @@ namespace WhiteKnuckleTogether {
         }
 
         private void CreateMultiplayerPlayUI() {
-            if (m_playPane == null || m_playTabs == null || m_playTabObjects == null || m_playModifierList == null || m_playMutators == null) {
+            if (m_playPane == null || m_playTabs == null || m_playTabObjects == null || m_playPaneAssets == null || m_campaignGroup == null) {
                 WKT.Instance.Logger.LogError("Failed to create multiplayer play UI. Play Pane references are missing.");
                 return;
             }
             var playPane = m_playPane.transform;
-            // Tabs
+            // Tabs. The clone keeps the shoulder button hints; tab buttons the game already built are its own.
             m_multiplayerTabs = Instantiate(m_playTabs, playPane);
             m_multiplayerTabs.name = "Multiplayer Tabs";
-            var tabsRoot = m_multiplayerTabs.transform;
-            WKTUIPath.DestroyIfFound(tabsRoot, "Tab Buttons/ModeButton_Challenge");
-            WKTUIPath.DestroyIfFound(tabsRoot, "Tab Buttons/ModeButton_Event");
-            WKTUIPath.DestroyIfFound(tabsRoot, "Tab Buttons/ModeButton_Pax");
-            WKTUIPath.DestroyIfFound(tabsRoot, "Tab Buttons/ModeButton_Custom");
-            WKTUIPath.DestroyIfFound(tabsRoot, "Tab Buttons/ModeButton_DEV");
-            if (!WKTUIPath.TryFind<Button>(tabsRoot, "Tab Buttons/ModeButton_Main", out var hostTab, true)) return;
-            var hostTabText = hostTab.GetComponentInChildren<TMP_Text>();
-            hostTabText.text = "Host";
-            // The endless tab's button becomes the Join tab's.
-            TMP_Text? joinTabText = null;
-            if (WKTUIPath.TryFind<Button>(tabsRoot, "Tab Buttons/ModeButton_Endless", out var joinTab, true)) {
-                joinTabText = joinTab.GetComponentInChildren<TMP_Text>();
-                joinTabText.text = "Join";
-            }
+            if (!WKTUIPath.TryFind(m_multiplayerTabs.transform, c_tab_buttons, out var buttonRoot, true)) return;
+            DestroyChildrenWith<Button>(buttonRoot);
+            var hostTab = CreateTabButton(buttonRoot, "Host", out var hostTabText);
+            var joinTab = CreateTabButton(buttonRoot, "Join", out var joinTabText);
             // Tab Objects
             m_multiplayerTabObjects = Instantiate(m_playTabObjects, playPane);
             m_multiplayerTabObjects.name = "Multiplayer Tab Objects";
             var mtoRoot = m_multiplayerTabObjects.transform;
-            const string roach_root = c_main_tab_content + "/Mode - Major Section Break - Base.02/Section Title";
-            WKTUIPath.DestroyIfFound(mtoRoot, roach_root + "/Roach Counter - Hard");
-            WKTUIPath.DestroyIfFound(mtoRoot, roach_root + "/Roach Counter - Regular");
-            WKTUIPath.DestroyIfFound(mtoRoot, c_main_tab_content + "/Mode Selection Button - Tutorial");
-            WKTUIPath.DestroyIfFound(mtoRoot, c_main_tab_content + "/Mode Selection Button - Training Sector");
-            WKTUIPath.DestroyIfFound(mtoRoot, c_main_tab_content + "/Mode - Major Section Break - Base.01");
-            if (!WKTUIPath.TryFind(mtoRoot, c_main_tab, out var mainTab, true) ||
-                !WKTUIPath.TryFind<Button>(mtoRoot, c_campaign_button, out var campaignButton, true))
-                return;
-            var gamemodeButton = campaignButton.GetComponent<UI_Gamemode_Button>();
-            if (gamemodeButton != null)
-                Destroy(gamemodeButton);
-            var selectTrigger = campaignButton.GetComponent<UI_SelectEventTrigger>();
-            if (selectTrigger != null)
-                Destroy(selectTrigger);
-            // Modifier List
-            m_multiplayerModifierList = Instantiate(m_playModifierList, playPane);
-            m_multiplayerModifierList.name = "Multiplayer Modifier List";
-            WKTUIPath.DestroyIfFound(m_multiplayerModifierList.transform, "IronKnuckleMode");
-            WKTUIPath.DestroyIfFound(m_multiplayerModifierList.transform, "Hard Mode");
+            DestroyChildrenWith<RectTransform>(mtoRoot);
+            var hostTabObject = Instantiate(m_playPaneAssets.scrollTabContentTemplate, mtoRoot);
+            hostTabObject.name = "Multiplayer Host Tab";
+            var campaignButton = CreateCampaignCard(hostTabObject.contentRoot, m_campaignGroup, m_campaignGamemode!);
             CreateLobbyVisibilityDropdown(playPane);
             CreateLobbyNameInput(playPane);
-            m_hostTabObject = mainTab.gameObject;
+            m_hostTabObject = hostTabObject.gameObject;
             // Set up components
             var tabGroup = m_multiplayerTabs.GetComponent<UI_TabGroup>();
             tabGroup.tabs.Clear();
@@ -970,20 +949,101 @@ namespace WhiteKnuckleTogether {
                 name = "host",
                 button = hostTab,
                 buttonText = hostTabText,
-                tabObject = mainTab.gameObject
+                tabObject = hostTabObject.gameObject,
+                firstSelect = campaignButton
             });
-            if (joinTab != null) {
-                tabGroup.tabs.Add(new UI_TabGroup.Tab {
-                    name = "join",
-                    button = joinTab,
-                    buttonText = joinTabText,
-                    tabObject = CreateJoinTab(mtoRoot).gameObject
-                });
-            }
+            tabGroup.tabs.Add(new UI_TabGroup.Tab {
+                name = "join",
+                button = joinTab,
+                buttonText = joinTabText,
+                tabObject = CreateJoinTab(mtoRoot).gameObject
+            });
             tabGroup.EventOnChangeTab.AddListener(OnMultiplayerTabChanged);
             tabGroup.SelectTab("host");
             campaignButton.onClick.AddListener(OnMultiplayerCampaignClicked);
             SetMultiplayerPlayMenuActive(false);
+        }
+
+        private static UI_GamemodeTab.GamemodeLayoutGroup? FindCampaignGroup(UI_PlayPane playPane, out M_Gamemode? campaign) {
+            campaign = null;
+            if (playPane.tabs == null) return null;
+            foreach (var tab in playPane.tabs) {
+                if (tab == null || tab.gamemodeLayoutGroups == null) continue;
+                foreach (var group in tab.gamemodeLayoutGroups) {
+                    if (group?.gamemodes == null || group.gamemodeButtonAsset == null) continue;
+                    foreach (var gamemode in group.gamemodes) {
+                        if (gamemode == null || gamemode.gamemodeName != c_campaign_gamemode) continue;
+                        campaign = gamemode;
+                        return group;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static void DestroyChildrenWith<T>(Transform root) where T : Component {
+            foreach (Transform child in root) {
+                if (child.TryGetComponent<T>(out _))
+                    Destroy(child.gameObject);
+            }
+        }
+
+        /// <summary>A tab button as the game's UI_PlayPane makes them, placed before the right shoulder button hint.</summary>
+        private Button CreateTabButton(Transform buttonRoot, string label, out TMP_Text? text) {
+            var obj = Instantiate(m_playPaneAssets!.tabButtonAsset, buttonRoot);
+            obj.name = $"Multiplayer Tab Button - {label}";
+            var rightHint = buttonRoot.Find(c_tab_hint_right);
+            if (rightHint != null)
+                obj.transform.SetSiblingIndex(rightHint.GetSiblingIndex());
+            text = obj.GetComponentInChildren<TMP_Text>(true);
+            if (text != null)
+                text.text = label;
+            return obj.GetComponentInChildren<Button>(true);
+        }
+
+        /// <summary>
+        /// The campaign's card and section header as UI_PlayPane lays them out, showing the campaign as UI_Gamemode_Button
+        /// would. The button component itself is removed: it opens the singleplayer gamemode screen.
+        /// </summary>
+        private Button CreateCampaignCard(Transform contentRoot, UI_GamemodeTab.GamemodeLayoutGroup group, M_Gamemode campaign) {
+            if (group.seperatorType != UI_GamemodeTab.GamemodeLayoutGroup.SeperatorType.None) {
+                var sectionBreak = Instantiate(m_playPaneAssets!.sectionBreakAsset, contentRoot);
+                if (!string.IsNullOrEmpty(group.headerText))
+                    sectionBreak.modeTitle.text = group.headerText;
+                if (group.seperatorType == UI_GamemodeTab.GamemodeLayoutGroup.SeperatorType.Line) {
+                    sectionBreak.modeTitle.transform.parent.gameObject.SetActive(false);
+                    sectionBreak.modeBreakPrefixImage.gameObject.SetActive(true);
+                }
+            }
+            var groupRoot = new GameObject(group.id, typeof(RectTransform));
+            groupRoot.transform.SetParent(contentRoot, false);
+            groupRoot.transform.localScale = Vector3.one * group.groupScale;
+            var layout = groupRoot.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 15f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childForceExpandHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childControlHeight = false;
+            layout.childControlWidth = false;
+            var fitter = groupRoot.AddComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.MinSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.MinSize;
+            var card = Instantiate(group.gamemodeButtonAsset, groupRoot.transform);
+            var gamemodeButton = card.GetComponentInChildren<UI_Gamemode_Button>(true);
+            var button = gamemodeButton.GetComponent<Button>();
+            gamemodeButton.transform.localScale = Vector3.one;
+            gamemodeButton.GetComponent<Image>().sprite = campaign.capsuleArt;
+            if (gamemodeButton.TryGetComponent<UI_CapsuleButton>(out var capsule))
+                capsule.unlockAchievement = campaign.unlockAchievement;
+            gamemodeButton.title.text = campaign.useCustomCapsuleName && !string.IsNullOrEmpty(campaign.capsuleName) ? campaign.capsuleName : campaign.gamemodeName;
+            gamemodeButton.title.gameObject.SetActive(campaign.showCapsuleText);
+            SetActive(gamemodeButton.runInProgressDisplay != null ? gamemodeButton.runInProgressDisplay.gameObject : null, false);
+            SetActive(gamemodeButton.roachCounterRoot, false);
+            SetActive(gamemodeButton.medalImage != null ? gamemodeButton.medalImage.gameObject : null, false);
+            Destroy(gamemodeButton);
+            if (gamemodeButton.TryGetComponent<UI_SelectEventTrigger>(out var selectTrigger))
+                Destroy(selectTrigger);
+            return button;
         }
 
         /// <summary>Sits in the empty top-right corner of the Play pane, where it has room unlike the Options row.</summary>
@@ -1118,14 +1178,11 @@ namespace WhiteKnuckleTogether {
         private void SetDefaultPlayMenuActive(bool active) {
             SetActive(m_playTabs, active);
             SetActive(m_playTabObjects, active);
-            SetActive(m_playModifierList, active);
-            SetActive(m_playMutators, active);
         }
 
         private void SetMultiplayerPlayMenuActive(bool active) {
             SetActive(m_multiplayerTabs, active);
             SetActive(m_multiplayerTabObjects, active);
-            SetActive(m_multiplayerModifierList, active);
             ShowHostOptions(active);
         }
 

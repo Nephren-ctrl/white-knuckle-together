@@ -1,3 +1,4 @@
+using System.Collections;
 using HarmonyLib;
 using Steamworks.Data;
 using UnityEngine;
@@ -18,6 +19,7 @@ namespace WhiteKnuckleTogether {
     internal sealed class WKTGantryFights {
         /// <summary>How close to the gantry the game throws its player off when it reaches a stage's spot.</summary>
         public const float LAUNCH_RADIUS = 8f;
+        private static readonly WaitForSeconds s_leverDelay = new(2f);
         private static readonly AccessTools.FieldRef<Sequence_GantryFight, int> s_currentEvent =
             AccessTools.FieldRefAccess<Sequence_GantryFight, int>("currentBatteryEventID");
         private static readonly AccessTools.FieldRef<Sequence_GantryFight, bool> s_hasReached =
@@ -78,20 +80,32 @@ namespace WhiteKnuckleTogether {
             var stages = sequence.batteryRemovalEvents;
             if (s_currentEvent(sequence) != stage || s_hasReached(sequence) || stages == null || stage < 0 || stage >= stages.Count) return;
             s_hasReached(sequence) = true;
-            var lever = sequence.batteryLever;
-            if (lever != null) {
-                lever.SetLocked(false);
-                lever.SetInteractable(true);
-                lever.ForceAngle(lever.initialAngle);
-            }
+            sequence.StartCoroutine(UnlockLeverOnceThrownOff(sequence, gantry));
             var battery = stages[stage];
             if (battery.launchPlayer && ENT_Player.playerObject is { dead: false } player && battery.playerLaunchPosition != null &&
                 Vector3.Distance(player.transform.position, gantry.transform.position) < LAUNCH_RADIUS) {
                 player.DropHang(0.5f);
-                player.SetForce((battery.playerLaunchPosition.position - gantry.transform.position).normalized * 1.5f);
+                player.GetSoftParent().Unparent();
+                player.SetForce((battery.playerLaunchPosition.position - gantry.transform.position).normalized * 2f + Vector3.up * 0.5f);
                 player.Damage(battery.launchDamageInfo.CopyDamageInfo());
             }
+            if (sequence.batteryLever != null)
+                sequence.batteryLever.ForceAngle(sequence.batteryLever.initialAngle);
             battery.reachEvent?.Invoke();
+        }
+
+        /// <summary>As the sequence does: the gantry stops carrying players for a moment, then the lever unlocks.</summary>
+        private static IEnumerator UnlockLeverOnceThrownOff(Sequence_GantryFight sequence, DEN_GantryTurret gantry) {
+            var zone = gantry.GetComponentInChildren<UT_SoftParentZone>();
+            if (zone == null) yield break;
+            zone.enabled = false;
+            yield return s_leverDelay;
+            var lever = sequence.batteryLever;
+            if (lever != null) {
+                lever.SetLocked(false);
+                lever.SetInteractable(true);
+            }
+            zone.enabled = true;
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using JetBrains.Annotations;
 
@@ -11,6 +12,19 @@ namespace WhiteKnuckleTogether {
             WKTWorldSync.Instance?.OnLocalPickup(i);
             if (!WKTItemStealing.IsGiving)
                 WKTRunEvents.OnPickup(i);
+        }
+    }
+
+    /// <summary>
+    /// A thief hopper leaping onto the local player jumps into their bag (<c>DEN_Hopper_Thief.Attach</c>), not through a hand:
+    /// it is a pickup all the same, so a client asks the host for it and the host's world loses it for everyone.
+    /// </summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_Hopper_Thief), nameof(DEN_Hopper_Thief.Attach))]
+    internal sealed class ThiefAttach_Patch {
+        [UsedImplicitly]
+        private static void Prefix(DEN_Hopper_Thief __instance, GameEntity gameEntity) {
+            if (gameEntity != ENT_Player.GetPlayer() || !__instance.TryGetComponent<Item_Object>(out var item) || item.itemData == null) return;
+            WKTWorldSync.Instance?.OnLocalPickup(item.itemData);
         }
     }
 
@@ -59,6 +73,22 @@ namespace WhiteKnuckleTogether {
                 if (parent.GetChild(i).TryGetComponent<Item_Object>(out var itemObject))
                     sync.OnLocalSpawnedItem(itemObject);
             }
+        }
+    }
+
+    /// <summary>
+    /// A client buying back its lost items at a lost and found spawns them on its machine alone; they are handed to the host like
+    /// drops so everyone sees them.
+    /// </summary>
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_ItemRecoverer), nameof(ENV_ItemRecoverer.SpawnRecoveryItems))]
+    internal sealed class ItemRecovererSpawn_Patch {
+        [UsedImplicitly]
+        private static void Prefix(out bool __state) => __state = WKTWorldSync.BeginLocalSpawn();
+
+        [UsedImplicitly]
+        private static Exception? Finalizer(Exception? __exception, bool __state) {
+            WKTWorldSync.EndLocalSpawn(__state);
+            return __exception;
         }
     }
 

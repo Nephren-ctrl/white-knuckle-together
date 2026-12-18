@@ -57,12 +57,15 @@ namespace WhiteKnuckleTogether {
             AccessTools.FieldRefAccess<HandholdModule_GrantItemOnRelease, bool>("hasReleased");
         private static readonly AccessTools.FieldRef<HandholdModule_GrantItemOnRelease, bool> s_destroyed =
             AccessTools.FieldRefAccess<HandholdModule_GrantItemOnRelease, bool>("hasDestroyed");
+        private static readonly AccessTools.FieldRef<HandholdModule_GrantItemOnRelease, float> s_startTime =
+            AccessTools.FieldRefAccess<HandholdModule_GrantItemOnRelease, float>("startTime");
 
         [UsedImplicitly]
         private static bool Prefix(HandholdModule_GrantItemOnRelease __instance, ENT_Player p, ENT_Player.Hand hand, out CL_Handhold? __state) {
             __state = null;
             var sync = WKTWorldSync.Instance;
-            if (sync == null || s_released(__instance) || s_destroyed(__instance)) return true;
+            // Refused after the take was claimed or shared, nobody would get the item.
+            if (sync == null || s_released(__instance) || s_destroyed(__instance) || !PassesTheGamesChecks(__instance, p, hand)) return true;
             var handhold = s_handhold(__instance);
             if (handhold == null) return true;
             if (handhold.TryGetComponent<WKTPlacedPiton>(out var marker)) {
@@ -75,6 +78,18 @@ namespace WhiteKnuckleTogether {
             // The host tells everyone it took it; a client's take was told by the host as it said so.
             if (sync.IsHost)
                 __state = handhold;
+            return true;
+        }
+
+        /// <summary>What <c>GiveItem</c> checks before giving anything: grip stamina, time held, and every perk allowing it.</summary>
+        private static bool PassesTheGamesChecks(HandholdModule_GrantItemOnRelease grant, ENT_Player player, ENT_Player.Hand hand) {
+            if (hand.GetGripStrength() <= grant.minimumStamina || (grant.minimumTime > 0f && Time.time - s_startTime(grant) < grant.minimumTime)) return false;
+            if (player.perks == null || grant.itemAsset == null) return true;
+            var tagger = grant.itemAsset.GetTagger();
+            foreach (var perk in player.perks) {
+                if (perk != null && !perk.AllowInteraction(tagger, hand, out _))
+                    return false;
+            }
             return true;
         }
 

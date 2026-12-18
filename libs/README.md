@@ -53,3 +53,5 @@ UnityEngine.UIModule.dll -> White Knuckle\White Knuckle_Data\Managed
 0Harmony.dll -> \BepInEx\core
 
 BepInEx.dll -> \BepInEx\core
+
+Mono.Cecil.dll -> \BepInEx\core

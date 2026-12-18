@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace WhiteKnuckleTogether {
@@ -14,6 +15,7 @@ namespace WhiteKnuckleTogether {
     internal static class WKTSharedProgressionOverride {
         private static readonly WKTProgressionProfile s_shared = new();
         private static readonly List<string> s_runSettings = new();
+        private static readonly Predicate<GamemodeSetting.GamemodeSettingSaveData?> s_isNull = setting => setting == null;
         private static string? s_runGamemodeName;
 
         public static bool IsActive { get; private set; }
@@ -89,9 +91,22 @@ namespace WhiteKnuckleTogether {
                 saveData.SetupGamemode(s_runGamemodeName);
                 gameMode = FindGameMode(saveData, s_runGamemodeName)!;
             }
-            gameMode.activeSettings ??= new List<string>();
-            gameMode.activeSettings.Clear();
-            gameMode.activeSettings.AddRange(s_runSettings);
+            var settings = gameMode.activeSettings ??= new List<GamemodeSetting.GamemodeSettingSaveData>();
+            settings.RemoveAll(s_isNull);
+            foreach (var setting in settings)
+                setting.state = s_runSettings.Contains(setting.id);
+            foreach (var id in s_runSettings) {
+                if (!HasSetting(settings, id))
+                    settings.Add(new GamemodeSetting.GamemodeSettingSaveData { id = id, state = true });
+            }
+        }
+
+        private static bool HasSetting(List<GamemodeSetting.GamemodeSettingSaveData> settings, string id) {
+            foreach (var setting in settings) {
+                if (setting.id == id)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>Unlike SaveData.GetGameMode, never logs to the console or creates the entry.</summary>

@@ -29,6 +29,7 @@ namespace WhiteKnuckleTogether {
         private const string c_start_move = nameof(UT_PathMover.StartMove);
         /// <summary>How long the wait panel keeps saying who is missing after a button would not press.</summary>
         private const float c_notice_seconds = 4f;
+        private static readonly List<ENV_ItemRecoverer> s_recoverers = new();
         private readonly WKTNetwork m_network;
         private readonly WKTOneWayDoors m_oneWayDoors;
         private readonly Dictionary<ulong, CL_Button> m_buttons = new();
@@ -44,7 +45,7 @@ namespace WhiteKnuckleTogether {
         /// <summary>Who picked a perk at which computer this run, for the buttons that wait for everyone to (see <see cref="Gather.Computer"/>).</summary>
         private readonly HashSet<(string Computer, byte Player)> m_perkPicks = new();
         private readonly List<CL_Button> m_scratch = new();
-        private readonly HashSet<int> m_computerLevers = new();
+        private readonly HashSet<int> m_personalButtons = new();
         private CL_Button? m_noticeButton;
         private Gather m_noticeGather;
         private float m_noticeUntil = float.NegativeInfinity;
@@ -60,20 +61,31 @@ namespace WhiteKnuckleTogether {
 
         public void IndexLevel(M_Level level) {
             level.GetComponentsInChildren(true, m_scratch);
-            WKTComputerLevers.Collect(level, m_computerLevers);
+            WKTComputerLevers.Collect(level, m_personalButtons);
+            CollectRecovererButtons(level, m_personalButtons);
             foreach (var button in m_scratch) {
-                // A creature's own buttons run on the machine simulating it (see WKTEntityEvents), and a computer's lever is
-                // each player's own (see WKTComputerLevers).
+                // A creature's own buttons run on the machine simulating it (see WKTEntityEvents). A computer's lever is each
+                // player's own (see WKTComputerLevers), and so is a lost and found's, which each machine turns on from its
+                // own player's lost items and roaches.
                 if (button == null || (button is not CL_ToggleButton && button.GetComponentInParent<Denizen>(true) != null) ||
-                    m_computerLevers.Contains(button.GetInstanceID()) || !WKTContentSeeding.TryGetKey(button, out var key)) continue;
+                    m_personalButtons.Contains(button.GetInstanceID()) || !WKTContentSeeding.TryGetKey(button, out var key)) continue;
                 m_buttons[key] = button;
                 m_keys[button.GetInstanceID()] = key;
                 if (!IsHost && m_states.TryGetValue(key, out var state))
                     Apply(button, state.AsSettled());
             }
             m_scratch.Clear();
-            m_computerLevers.Clear();
+            m_personalButtons.Clear();
             IndexGatheredButtons(level);
+        }
+
+        private static void CollectRecovererButtons(M_Level level, HashSet<int> buttons) {
+            level.GetComponentsInChildren(true, s_recoverers);
+            foreach (var recoverer in s_recoverers) {
+                if (recoverer != null && recoverer.purchaseButton != null)
+                    buttons.Add(recoverer.purchaseButton.GetInstanceID());
+            }
+            s_recoverers.Clear();
         }
 
         private void IndexGatheredButtons(M_Level level) {

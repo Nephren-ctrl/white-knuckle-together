@@ -15,7 +15,7 @@ namespace WhiteKnuckleTogether {
         /// </summary>
         public static readonly string[] PersonalInteractables = {
             nameof(ENV_VendingMachine), nameof(ENV_RationVendor), nameof(ENV_RoachTrader), nameof(ENV_Barterer), nameof(ENV_RhoAltar),
-            nameof(ENV_EquipmentLocker), nameof(ENV_ArtifactDevice)
+            nameof(ENV_EquipmentLocker), nameof(ENV_ArtifactDevice), nameof(ENV_ItemRecoverer)
         };
         private const string c_spawn = "Spawn";
         private static readonly string[] s_localTypeNames = {
