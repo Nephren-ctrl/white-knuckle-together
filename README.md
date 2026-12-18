@@ -3,7 +3,8 @@
 Online multiplayer for [White Knuckle](https://store.steampowered.com/app/3195790/White_Knuckle/), for up to 4 players, over Steam lobbies.
 
 > [!WARNING]
-> This mod is a work in progress and there will be bugs. Every player in a lobby needs the same version of the mod.
+> This mod is a work in progress and there will be bugs, and some of those bugs may completely block you from progressing (especially on newer content).
+> Every player in a lobby needs the same version of the mod.
 
 ## Features
 
@@ -52,7 +53,6 @@ Singleplayer is entirely unaffected.
 
 - Shortcut codes found in a multiplayer world can be entered in a singleplayer world. This is probably undesirable, so I may remove it in the future.
 - Not all shortcuts have been tested.
-- The newer the content is, the more buggy it will be.
 
 </details>
 
