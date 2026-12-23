@@ -136,6 +136,12 @@ namespace WhiteKnuckleTogether {
                 s_pinned.Remove(self.GetInstanceID());
         }
 
+        /// <summary>
+        /// Sets who <paramref name="self"/> goes for this frame, even a dead player, so that letting go of them reaches their
+        /// machine and nobody else's.
+        /// </summary>
+        public static void Assign(Component self, byte playerId) => s_assignments[self.GetInstanceID()] = new Assignment(playerId, Time.frameCount);
+
         public static void Reset() {
             s_assignments.Clear();
             s_pinned.Clear();

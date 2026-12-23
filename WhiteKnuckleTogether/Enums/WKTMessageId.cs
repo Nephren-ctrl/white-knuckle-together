@@ -467,6 +467,11 @@ namespace WhiteKnuckleTogether {
         /// Client to host and host to everyone else, reliable: a gantry's shock went off where it is simulated; each player
         /// near it is shocked on their own machine (see <see cref="WKTGantryFights.AfterShock"/>). Payload: entity handle.
         /// </summary>
-        GantryShock = 128
+        GantryShock = 128,
+        /// <summary>
+        /// Client to host, reliable: the client shook off the Vent Thing holding it, such as by teleporting (see
+        /// <see cref="VentThingRelease_Patch"/>). Payload: entity handle.
+        /// </summary>
+        VentThingShakenOff = 129
     }
 }

@@ -8,12 +8,12 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 namespace WhiteKnuckleTogether {
     /// <summary>
     /// The Vent Thing's hand and arms. Its <c>LateUpdate</c> moves the hand along a path from its body and lays an arm along
-    /// that path (<c>CalculateArms</c>); all of it is AI. The simulating machine sends the hand's position, whether it is
+    /// that path (<c>CalculateArms</c>); all of it is AI. The simulating machine sends the hand's position and rotation, whether it is
     /// retreating, its stamina and whether it holds someone, and the arm's path points (packed by <see cref="WKTOffsetCodec"/>
     /// from the body), and which player it holds. The puppet lays its arms along those points as <c>CalculateArms</c> does,
-    /// and fades its fatigue and tension loops as the game does. On the held player's own machine it shows what
-    /// <c>PullTarget</c> shows the held player: the hand over their camera, reddening as it tires, and the grab's vignettes,
-    /// until it lets go (see <see cref="WKTVentThingGrabs"/>).
+    /// and fades its fatigue loop as the game does. On the held player's own machine it shows what <c>PullTarget</c> shows the
+    /// held player: the hand over their camera, reddening as it tires, the grab's vignettes and the tension loop, until it lets
+    /// go (see <see cref="WKTVentThingGrabs"/>).
     /// </summary>
     internal sealed class WKTVentThingPresenter : WKTPuppetPresenterBase {
         /// <summary>The most arm points sent. A longer path keeps its first points; the last arm still reaches the hand.</summary>
@@ -25,6 +25,15 @@ namespace WhiteKnuckleTogether {
         private const byte c_retreating = 1;
         private const byte c_holding = 2;
         private const float c_grab_rate = 5f;
+        /// <summary>From <c>PullTarget</c>: how the held player is turned, away from the pull far from the body and into it near it.</summary>
+        private const float c_turn_distance = 10f;
+        private const float c_turn_rate = 2f;
+        private const float c_far_turn_angle = 60f;
+        private const float c_near_turn_angle = 10f;
+        private const float c_hanging_shake = 0.05f;
+        private const float c_tremble_interval = 0.1f;
+        private const float c_tremble = 0.02f;
+        private const string c_lower_hand = "DropHandSprite";
         private const string c_bloodied = "bloodied";
         private const string c_fade = "fade";
         private const string c_hurt = "hurt";
@@ -48,13 +57,15 @@ namespace WhiteKnuckleTogether {
         private readonly Vector3[] m_points = new Vector3[MAX_POINTS];
         private int m_pointCount;
         private Vector3 m_hand;
+        private Quaternion m_handRotation;
         private bool m_retreating;
-        private bool m_holding;
         /// <summary>The player the hand holds, or <see cref="WKTEntityAuthority.NOBODY"/>.</summary>
         private byte m_heldPlayer = WKTEntityAuthority.NOBODY;
         /// <summary>Whether the local player is shown held here, and how far the hand over their camera has come up.</summary>
         private bool m_showingHeld;
         private float m_grabTime;
+        private float m_trembleTime;
+        private Vector3 m_tremble;
         private float m_stamina = 1f;
         private bool m_hasState;
         private bool m_handReady;
@@ -66,6 +77,7 @@ namespace WhiteKnuckleTogether {
         public override void WriteState(NetDataWriter writer) {
             var thing = m_ventThing;
             WKTWire.Put(writer, WKTWorldOffset.ToWire(thing.hand.position, WKTWorldOffset.Get()));
+            WKTWire.Put(writer, thing.hand.rotation);
             byte flags = 0;
             if (s_retreating(thing))
                 flags |= c_retreating;
@@ -88,17 +100,17 @@ namespace WhiteKnuckleTogether {
         }
 
         public override bool ReadState(NetDataReader reader) {
-            if (!WKTWire.TryGetPosition(reader, out var hand) || !reader.TryGetByte(out var flags) || !reader.TryGetByte(out var stamina) ||
+            if (!WKTWire.TryGetPosition(reader, out var hand) || !WKTWire.TryGetRotation(reader, out var handRotation) || !reader.TryGetByte(out var flags) || !reader.TryGetByte(out var stamina) ||
                 !reader.TryGetByte(out var heldPlayer) || !reader.TryGetByte(out var count) || count > MAX_POINTS || reader.AvailableBytes < count * 3 * sizeof(short)) return false;
             var origin = m_ventThing.transform.position;
             for (var i = 0; i < count; i++)
                 m_points[i] = origin + new Vector3(WKTOffsetCodec.Unpack(reader.GetShort()), WKTOffsetCodec.Unpack(reader.GetShort()), WKTOffsetCodec.Unpack(reader.GetShort()));
             m_pointCount = count;
             m_hand = WKTWorldOffset.FromWire(hand, WKTWorldOffset.Get());
+            m_handRotation = handRotation;
             m_retreating = (flags & c_retreating) != 0;
-            m_holding = (flags & c_holding) != 0;
             m_stamina = stamina / (float)byte.MaxValue;
-            m_heldPlayer = m_holding ? heldPlayer : WKTEntityAuthority.NOBODY;
+            m_heldPlayer = (flags & c_holding) != 0 ? heldPlayer : WKTEntityAuthority.NOBODY;
             m_hasState = true;
             return true;
         }
@@ -129,18 +141,33 @@ namespace WhiteKnuckleTogether {
                 var body = s_handRigidbody(thing);
                 if (body != null)
                     body.isKinematic = true;
-                hand.position = m_hand;
+                hand.SetPositionAndRotation(m_hand, m_handRotation);
                 m_handReady = true;
             }
             else if ((hand.position - m_hand).sqrMagnitude > c_snap_distance * c_snap_distance)
-                hand.position = m_hand;
-            else
-                hand.position = Vector3.Lerp(hand.position, m_hand, 1f - Mathf.Exp(-c_follow_rate * deltaTime));
+                hand.SetPositionAndRotation(m_hand, m_handRotation);
+            else {
+                var follow = 1f - Mathf.Exp(-c_follow_rate * deltaTime);
+                hand.SetPositionAndRotation(Vector3.Lerp(hand.position, m_hand, follow), Quaternion.Slerp(hand.rotation, m_handRotation, follow));
+            }
             if (thing.handAnimator != null)
                 thing.handAnimator.SetBool(s_retreatingBool, m_retreating);
             LayArms(thing);
-            FadeLoops(thing);
             ShowHeld(thing, deltaTime);
+            FadeLoops(thing);
+        }
+
+        /// <summary>This machine has no path to where the hand was shown, so it starts over from the body, as after a world offset.</summary>
+        public override void OnTakenOver() {
+            if (m_showingHeld)
+                Release(m_ventThing);
+            if (!m_handReady) return;
+            m_handReady = false;
+            m_hasState = false;
+            var body = s_handRigidbody(m_ventThing);
+            if (body != null)
+                body.isKinematic = false;
+            m_ventThing.hand.position = m_ventThing.transform.position;
         }
 
         /// <summary>The id of the player a simulating machine's Vent Thing holds: its engaged player.</summary>
@@ -173,8 +200,16 @@ namespace WhiteKnuckleTogether {
                 m_grabTime = Mathf.Lerp(m_grabTime, 1f, deltaTime * c_grab_rate);
                 var camera = player!.cam.transform;
                 var resting = camera.TransformPoint(thing.handOffset);
-                sprite.transform.SetPositionAndRotation(Vector3.Lerp(resting - camera.up, resting, m_grabTime), camera.rotation);
+                m_trembleTime -= deltaTime;
+                if (m_trembleTime <= 0f) {
+                    m_trembleTime = c_tremble_interval;
+                    m_tremble = UnityEngine.Random.insideUnitSphere * ((1f - m_stamina) * c_tremble);
+                }
+                sprite.transform.SetPositionAndRotation(Vector3.Lerp(resting - camera.up, resting, m_grabTime) + m_tremble, camera.rotation);
             }
+            TurnHeld(thing, player!.transform, deltaTime);
+            if (player.IsHanging())
+                CL_CameraControl.Shake(c_hanging_shake * deltaTime);
             var ui = CL_UIManager.instance;
             if (ui == null) return;
             ui.SetVignetteTarget(c_bloodied, 0.8f);
@@ -182,13 +217,34 @@ namespace WhiteKnuckleTogether {
             ui.SetVignetteTarget(c_hurt, 0.5f);
         }
 
+        private static void TurnHeld(DEN_VentThing thing, Transform player, float deltaTime) {
+            var facing = thing.hand.position - player.position;
+            facing.y = 0f;
+            var far = Vector3.Distance(thing.transform.position, player.position) > c_turn_distance;
+            if (far)
+                facing = -facing;
+            if (facing == Vector3.zero || Vector3.Angle(facing, player.forward) <= (far ? c_far_turn_angle : c_near_turn_angle)) return;
+            player.rotation = Quaternion.Lerp(player.rotation, Quaternion.LookRotation(facing, Vector3.up), deltaTime * c_turn_rate);
+        }
+
         private void Release(DEN_VentThing thing) {
             m_showingHeld = false;
             m_grabTime = 0f;
+            // The host that held them may have left without letting go.
+            var player = ENT_Player.playerObject;
+            if (player != null) {
+                player.SetGravity(true);
+                player.SetGrappled(false, thing);
+                player.SetGravityMult(1f);
+            }
             if (thing.handRenderer != null)
                 thing.handRenderer.SetActive(true);
-            if (thing.handSpriteRenderer != null)
-                thing.handSpriteRenderer.gameObject.SetActive(false);
+            if (thing.handSpriteRenderer != null) {
+                if (player != null && thing.isActiveAndEnabled)
+                    thing.StartCoroutine(c_lower_hand);
+                else
+                    thing.handSpriteRenderer.gameObject.SetActive(false);
+            }
             var ui = CL_UIManager.instance;
             if (ui == null) return;
             ui.SetVignetteTarget(c_bloodied, 0f);
@@ -243,7 +299,7 @@ namespace WhiteKnuckleTogether {
                 fatigue.SetVolume(Mathf.Lerp(fatigue.GetCurrentVolume(), 1f - m_stamina, deltaTime * 3f));
             var tension = group.GetSet("tension");
             if (tension?.aud != null)
-                tension.SetVolume(Mathf.Lerp(tension.GetCurrentVolume(), m_holding ? tension.maxVolume : 0f, deltaTime));
+                tension.SetVolume(Mathf.Lerp(tension.GetCurrentVolume(), m_showingHeld ? tension.maxVolume : 0f, deltaTime));
         }
     }
 }

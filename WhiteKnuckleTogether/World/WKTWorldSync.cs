@@ -258,6 +258,7 @@ namespace WhiteKnuckleTogether {
             messages.Register(WKTMessageId.GantryReach, GantryFights.OnReach);
             messages.Register(WKTMessageId.GantryDrones, GantryFights.OnDrones);
             messages.Register(WKTMessageId.GantryShock, GantryFights.OnShock);
+            messages.Register(WKTMessageId.VentThingShakenOff, OnVentThingShakenOff);
             messages.Register(WKTMessageId.EntityInteraction, Events.OnInteraction);
             messages.Register(WKTMessageId.PlayerPerks, Perks.OnPerks);
             messages.Register(WKTMessageId.PlayerMassBuffs, Perks.OnMassBuffs);
@@ -370,6 +371,7 @@ namespace WhiteKnuckleTogether {
             messages.Unregister(WKTMessageId.GantryReach);
             messages.Unregister(WKTMessageId.GantryDrones);
             messages.Unregister(WKTMessageId.GantryShock);
+            messages.Unregister(WKTMessageId.VentThingShakenOff);
             messages.Unregister(WKTMessageId.EntityInteraction);
             messages.Unregister(WKTMessageId.PlayerPerks);
             messages.Unregister(WKTMessageId.PlayerMassBuffs);
@@ -2045,6 +2047,20 @@ namespace WhiteKnuckleTogether {
                 WKTTargets.Apply(player, effect);
         }
 
+        /// <summary>Client only: tells the host the local player shook off the Vent Thing holding them.</summary>
+        public void SendVentThingShakenOff(DEN_VentThing thing) {
+            if (IsHost || !thing.TryGetComponent<WKTNetIdentity>(out var identity) || identity.Handle == 0) return;
+            var writer = m_network.BeginMessage(WKTMessageId.VentThingShakenOff);
+            writer.Put(identity.Handle);
+            m_network.SendToHost(writer, SendType.Reliable);
+        }
+
+        private void OnVentThingShakenOff(WKTPlayer sender, NetDataReader reader) {
+            if (!IsHost || !reader.TryGetUShort(out var handle) || !TryGetIdentity(handle, out var identity) || identity!.Entity is not DEN_VentThing thing) return;
+            if (WKTVentThingGrabs.IsHolding(thing, sender.Id))
+                thing.ReleaseGrapple();
+        }
+
         #endregion
 
         #region Migration
@@ -2067,7 +2083,10 @@ namespace WhiteKnuckleTogether {
             ushort highest = 0;
             foreach (var identity in FindObjectsByType<WKTNetIdentity>(FindObjectsInactive.Include, FindObjectsSortMode.None)) {
                 if (identity.Handle == 0) continue;
-                ReleasePuppet(identity);
+                if (identity.IsPuppet) {
+                    ReleasePuppet(identity);
+                    Presentation.OnTakenOver(identity);
+                }
                 identity.KillSent = identity.Entity != null && identity.Entity.dead;
                 identity.ReportedActive = IsInWorld(identity);
                 m_byHandle[identity.Handle] = identity;
