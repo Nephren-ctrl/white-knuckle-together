@@ -10,7 +10,7 @@ Online multiplayer for [White Knuckle](https://store.steampowered.com/app/319579
 
 - **Co-op:** climb the same world together. Enemies, items, props and the world are synced.
 - **Race:** race up the same world. An orb follows the leader and hurts anyone left outside it. The last player alive, or the first to finish, wins.
-- **Voice and text chat**, with optional proximity voice.
+- **Voice and text chat**, with optional proximity voice. The dead can talk (if enabled) while using focus mode.
 - **Lobby modifiers:** Iron Knuckle, Hard Mode, instanced worlds, shared roaches, item stealing, grab assists and more.
 - **Multiplayer-specific mechanics:** steal items from players' hands, help other climbers with grab assists, keep players together via damaging orb, and respawn everyone using disks.
 - **Nobody left behind:** safety features that stop players from getting trapped behind closed doors.
@@ -28,12 +28,12 @@ Singleplayer is entirely unaffected.
 
 1. Install [BepInEx 5](https://thunderstore.io/c/white-knuckle/p/BepInEx/BepInExPack/) (BepInExPack 5.4.2305) into your White Knuckle folder and launch the game once.
 2. Download the latest zip from [Releases](https://github.com/Nephren-ctrl/WKT/releases).
-3. Extract it into `White Knuckle/BepInEx/plugins/`. Inside the plugins folder, there should be a folder called `WhiteKnuckleTogether` containing `WhiteKnuckleTogether.dll`, `opus.dll` and `wkt.bundle`.
+3. Extract it into `White Knuckle/BepInEx/plugins/`. If done correctly, there should be a folder inside `plugins` called `WhiteKnuckleTogether` containing `WhiteKnuckleTogether.dll`, `opus.dll` and `wkt.bundle`.
 4. Launch the game. Multiplayer is in the play menu.
 
 ## Notes
 
-- This was originally made for playing with friends, but it's stable enough that I think others can have fun with it.
+- This was originally made for playing with my friends, but it's stable enough that I think others can have fun with it.
 - Only the campaign is supported for now.
 - Public lobbies and balancing are not my focus, but some effort did go into that. The mod is meant for playing with friends and helping each other (or racing).
 
