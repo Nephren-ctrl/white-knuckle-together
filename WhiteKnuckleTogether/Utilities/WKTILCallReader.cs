@@ -4,10 +4,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Lists the methods a method body calls, straight from its IL. Works on any runtime, unlike readers that need to
-    /// rebuild the method first.
-    /// </summary>
     internal static class WKTILCallReader {
         private static readonly OpCode[] s_oneByte = new OpCode[0x100];
         private static readonly OpCode[] s_twoByte = new OpCode[0x100];
@@ -23,10 +19,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Adds every method <paramref name="method"/> calls, constructs or takes a delegate to into <paramref name="callees"/>.
-        /// False, adding nothing, when it has no IL or the IL cannot be read.
-        /// </summary>
         public static bool TryGetCallees(MethodBase method, List<MethodBase> callees) {
             var members = new List<MemberInfo>();
             if (!TryGetMemberReferences(method, members, false)) return false;
@@ -35,11 +27,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>
-        /// Adds, in order, every method <paramref name="method"/> calls, constructs or takes a delegate to, and with
-        /// <paramref name="includeFields"/> every field it loads or stores, into <paramref name="members"/>. False, adding
-        /// nothing, when it has no IL or the IL cannot be read.
-        /// </summary>
         public static bool TryGetMemberReferences(MethodBase method, List<MemberInfo> members, bool includeFields) {
             byte[]? il;
             try {
@@ -72,7 +59,6 @@ namespace WhiteKnuckleTogether {
                                 members.Add(field);
                         }
                         catch (Exception) {
-                            // Same as an unresolvable method below.
                         }
                         position += 4;
                         break;
@@ -85,7 +71,6 @@ namespace WhiteKnuckleTogether {
                                 members.Add(callee);
                         }
                         catch (Exception) {
-                            // A callee in an assembly that cannot load is not game code, so it cannot reach the game's random.
                         }
                         position += 4;
                         break;

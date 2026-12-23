@@ -7,17 +7,6 @@ using Object = UnityEngine.Object;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// One purse of roaches for the whole run, when the lobby shares roaches. The host keeps the purse:
-    /// <list type="bullet">
-    /// <item>Any change a client makes (banking roaches, a recycler's payout, spending) goes to the host, which applies it and
-    /// tells everyone the new total. The client's own count changes at once and is corrected by that total.</item>
-    /// <item>A client buying something (a priced perk, a page refresh, a vending machine item) first asks the host, which holds
-    /// the roaches back for it if the purse, less what is already held back, can pay. Two players buying at once can never both
-    /// spend the same roaches.</item>
-    /// <item>Each player's starting roaches go into the purse when the run starts.</item>
-    /// </list>
-    /// </summary>
     internal sealed class WKTSharedRoaches : MonoBehaviour {
         private const float c_hold_timeout = 15f;
         private const int c_max_change = 9999;
@@ -33,7 +22,6 @@ namespace WhiteKnuckleTogether {
         private bool m_contributed;
 
         public static WKTSharedRoaches? Instance { get; private set; }
-        /// <summary>Set while a total from the host is applied, so it is not sent back.</summary>
         public static bool IsApplying { get; private set; }
 
         [UsedImplicitly]
@@ -65,7 +53,6 @@ namespace WhiteKnuckleTogether {
         private void Update() {
             if (!m_contributed && ENT_Player.playerObject != null && CL_GameManager.gMan != null) {
                 m_contributed = true;
-                // The starting roaches each player brought go into the purse; the host's are in it already.
                 if (m_network.Mode != NetworkMode.Host)
                     SendChange(CL_GameManager.GetRoaches());
                 else
@@ -83,17 +70,12 @@ namespace WhiteKnuckleTogether {
 
         #region Changes
 
-        /// <summary>
-        /// The game changes this machine's run roaches (<c>CL_GameManager.AddRoaches</c>). False skips nothing: the change always
-        /// applies here at once. A client sends it to the host; the host tells everyone the new total.
-        /// </summary>
         public void OnLocalChange(int amount) {
             if (IsApplying || amount == 0) return;
             if (m_network.Mode == NetworkMode.Host) {
                 BroadcastTotal();
                 return;
             }
-            // The roaches a perk the host approved costs were already held back there: the purchase spends them.
             if (amount < 0 && m_prepaid > 0) {
                 var paid = Mathf.Min(m_prepaid, -amount);
                 m_prepaid -= paid;
@@ -158,11 +140,6 @@ namespace WhiteKnuckleTogether {
 
         #region Purchases
 
-        /// <summary>
-        /// Something is about to be bought for <paramref name="cost"/>. False holds the purchase back: a client asks the host
-        /// first, and calls <paramref name="buy"/> with <paramref name="target"/> and <paramref name="arg"/> once it answers; the
-        /// host checks the purse less what is held back for others.
-        /// </summary>
         public bool BeforePurchase(int cost, Action<Object, int> buy, Object target, int arg = 0) {
             if (cost <= 0) return true;
             if (m_network.Mode == NetworkMode.Host) {
@@ -210,7 +187,6 @@ namespace WhiteKnuckleTogether {
             m_prepaid = cost;
             if (target != null)
                 buy(target, m_pendingArg);
-            // A purchase that did not go through after all gives the held-back roaches up.
             if (m_prepaid <= 0) return;
             m_prepaid = 0;
             SendChange(0, cost);
@@ -218,7 +194,6 @@ namespace WhiteKnuckleTogether {
 
         #endregion
 
-        /// <summary>Host only: the roaches held back for purchases clients are making.</summary>
         private int GetHeld() {
             var held = 0;
             foreach (var hold in m_holds.Values)

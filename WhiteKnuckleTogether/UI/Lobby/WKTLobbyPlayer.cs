@@ -7,27 +7,15 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A player's row in the lobby: avatar, name (cut short with an ellipsis when long), voice controls, and at the right end
-    /// their ping to the host, a struck-through "VC" when their voice chat is off, and "HOST". Each has its own space, so
-    /// nothing overlaps. Clicking the row opens their Steam profile. The host has KICK and BAN buttons on everyone else's row,
-    /// left of the name, which ask in a popup before they act.
-    /// </summary>
     internal sealed class WKTLobbyPlayer : MonoBehaviour, IPointerClickHandler {
         private const string c_profile_url = "https://steamcommunity.com/profiles/";
         private const string c_host_tag = "HOST";
         private const string c_small_format = "<size=60%><color=#9A9A9A>{0}</color></size>";
-        /// <summary>The player turned voice chat off entirely: they hear nobody and nobody hears them.</summary>
         private const string c_voice_off_tag = "<size=75%><color=#E07070><s>VC</s></color></size>";
-        /// <summary>Room left at the row's right end for the tag: ping, voice off and host.</summary>
         private const float c_tag_width = 190f;
-        /// <summary>Space between the name and the voice controls.</summary>
         private const float c_name_gap = 12f;
-        /// <summary>A long name shrinks down to this fraction of its size before it is cut short.</summary>
         private const float c_name_min_scale = 0.6f;
-        /// <summary>What the local player's voice controls take up: the speaking dot alone.</summary>
         private const float c_local_voice_width = 30f;
-        /// <summary>The size of the host's KICK and BAN buttons.</summary>
         private const float c_moderation_width = 56f;
         private const float c_moderation_height = 30f;
         private const float c_moderation_font_size = 18f;
@@ -46,14 +34,12 @@ namespace WhiteKnuckleTogether {
         private int m_avatarRequest;
         private ushort m_shownPing = WKTPings.UNKNOWN;
         private float m_laidOutWidth = -1f;
-        /// <summary>The name's own left margin, which the KICK and BAN buttons are added to.</summary>
         private float m_nameMarginLeft;
         private bool m_isLocal;
 
         [UsedImplicitly]
         private void Awake() {
             WKT.Instance.Network.Pings.Changed += ShowPing;
-            // Something must catch the click: the row's own picture if it has one, else a clear one.
             if (!TryGetComponent<Graphic>(out _))
                 gameObject.AddComponent<Image>().color = Color.clear;
         }
@@ -66,7 +52,6 @@ namespace WhiteKnuckleTogether {
                 wkt.Network.Pings.Changed -= ShowPing;
         }
 
-        /// <summary>Opens the player's Steam profile in the Steam overlay, or in the browser when the overlay is off.</summary>
         public void OnPointerClick(PointerEventData eventData) {
             if (m_player == null || eventData.button != PointerEventData.InputButton.Left) return;
             var steamId = m_player.friend.Id;
@@ -102,7 +87,6 @@ namespace WhiteKnuckleTogether {
             m_name.color = player.Color;
             if (m_voice == null)
                 m_voice = WKTVoicePlayerControl.Create(transform);
-            // The local row shows only the speaking dot, the control's leftmost part: it is moved up against the tag.
             var voiceShift = m_isLocal ? WKTVoicePlayerControl.WIDTH - c_local_voice_width : 0f;
             ((RectTransform)m_voice.transform).anchoredPosition = new Vector2(-c_tag_width + voiceShift, 0f);
             LayOutTag();
@@ -112,31 +96,23 @@ namespace WhiteKnuckleTogether {
             LoadAvatar(player);
         }
 
-        /// <summary>The pings changed: the tag shows the new one.</summary>
         private void ShowPing() {
             if (m_player == null || WKT.Instance.Network.Pings.Get(m_player.Id) == m_shownPing) return;
             RefreshTag(m_player);
         }
 
-        /// <summary>
-        /// Keeps the name clear of the voice controls and the tag: its text stops (with an ellipsis) where they begin. KICK and
-        /// BAN sit left of it, after the avatar. Redone
-        /// whenever the row's width changes, since rows are sized by their list's layout.
-        /// </summary>
         [UsedImplicitly]
         private void LateUpdate() {
             if (m_name == null || transform is not RectTransform row) return;
             var width = row.rect.width;
             if (Mathf.Approximately(width, m_laidOutWidth)) return;
             m_laidOutWidth = width;
-            // The local player's row shows only the speaking dot, not the volume controls.
             var voiceWidth = m_isLocal ? c_local_voice_width : WKTVoicePlayerControl.WIDTH;
             var limit = row.rect.xMax - (c_tag_width + voiceWidth + c_name_gap);
             var nameRect = m_name.rectTransform;
             var nameLeft = row.InverseTransformPoint(nameRect.TransformPoint(new Vector3(nameRect.rect.xMin, 0f, 0f))).x;
             var nameRight = row.InverseTransformPoint(nameRect.TransformPoint(new Vector3(nameRect.rect.xMax, 0f, 0f))).x;
             var margin = m_name.margin;
-            // KICK starts where the name would, right of the avatar, BAN follows, and the name moves over for both.
             var moderationShown = m_kick != null && m_kick.gameObject.activeSelf;
             if (moderationShown) {
                 var kickLeft = nameLeft + m_nameMarginLeft - row.rect.xMin;
@@ -155,7 +131,6 @@ namespace WhiteKnuckleTogether {
             m_name.enableAutoSizing = true;
         }
 
-        /// <summary>Only the host has the KICK and BAN buttons, and never on their own row.</summary>
         private void UpdateModeration() {
             var shown = m_player != null && !m_isLocal && WKT.Instance.Network.Mode == NetworkMode.Host;
             if (shown && m_kick == null) {
@@ -172,7 +147,6 @@ namespace WhiteKnuckleTogether {
             var root = new GameObject(objectName, typeof(RectTransform));
             var rect = (RectTransform)root.transform;
             rect.SetParent(transform, false);
-            // Placed beside the name by LateUpdate.
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(0f, 0.5f);
             rect.sizeDelta = new Vector2(c_moderation_width, c_moderation_height);
@@ -227,7 +201,6 @@ namespace WhiteKnuckleTogether {
             m_tag.overflowMode = TextOverflowModes.Overflow;
         }
 
-        /// <summary>Call when the player may have become, or stopped being, the host, or turned voice chat on or off.</summary>
         public void RefreshTag(WKTPlayer player) {
             UpdateModeration();
             if (m_tag == null) return;
@@ -236,7 +209,6 @@ namespace WhiteKnuckleTogether {
             m_tag.text = FormatTag(WKTPings.Format(m_shownPing), network.HasVoiceChatOff(player), player.IsHost);
         }
 
-        /// <summary>The tag's text: ping and voice off small and grey, then HOST, each only when it applies.</summary>
         public static string FormatTag(string ping, bool voiceOff, bool isHost) {
             s_tag.Clear();
             if (ping.Length > 0)
@@ -261,12 +233,10 @@ namespace WhiteKnuckleTogether {
 
         private async void LoadAvatar(WKTPlayer player) {
             if (m_avatar == null) return;
-            // Hidden until loaded so rows never flash the template's placeholder picture.
             m_avatar.enabled = false;
             var request = ++m_avatarRequest;
             try {
                 var texture = await WKTSteamAvatarCache.GetAsync(player.friend);
-                // The row may have been destroyed or set up for another player while waiting.
                 if (this == null || request != m_avatarRequest || texture == null || m_avatar == null) return;
                 m_avatar.texture = texture;
                 m_avatar.uvRect = new Rect(0f, 0f, 1f, 1f);

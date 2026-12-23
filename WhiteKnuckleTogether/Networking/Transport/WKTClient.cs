@@ -5,18 +5,12 @@ using Steamworks.Data;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The client side of the session. Sends Hello on connect, mirrors the host's player list, and forwards gameplay
-    /// messages to the dispatcher once welcomed. All callbacks run on the main thread.
-    /// </summary>
     public sealed class WKTClient : IConnectionManager {
         public event Action<WKTPlayer>? PlayerConnectedEvent;
         public event Action<WKTPlayer>? PlayerDisconnectedEvent;
         public event Action<WKTRejectReason>? RejectedEvent;
         public event Action? DisconnectedEvent;
-        /// <summary>The host is leaving on purpose and named the player who takes over.</summary>
         public event Action<WKTPlayer>? HostMigrateEvent;
-        /// <summary>Another player became the host, and this client is connected to them.</summary>
         public event Action? HostChangedEvent;
         private readonly Dictionary<byte, WKTPlayer> m_playerMap = new();
         private readonly List<WKTPlayerEntry> m_entryBuffer = new(WKTLobbyConsts.MAX_PLAYERS);
@@ -34,15 +28,7 @@ namespace WhiteKnuckleTogether {
         public WKTPlayer? HostPlayer { get; private set; }
         public bool IsWelcomed => LocalPlayer != null;
         public int PlayerCount => m_playerMap.Count;
-        /// <summary>
-        /// Between <see cref="BeginReconnect"/> and the new host's Welcome. The player list is kept meanwhile, so nobody
-        /// disappears while the session moves to the new host.
-        /// </summary>
         public bool IsReconnecting { get; private set; }
-        /// <summary>
-        /// Gameplay messages are only sent once the host has welcomed this client. While reconnecting, Steam would queue
-        /// them ahead of the Hello, and the new host would take the first one for a malformed Hello.
-        /// </summary>
         public bool CanSendGameplay => IsWelcomed && !IsReconnecting;
 
         public WKTClient(WKTMessageDispatcher dispatcher, string gameVersion, string modVersion,
@@ -56,10 +42,6 @@ namespace WhiteKnuckleTogether {
 
         public void Attach(ConnectionManager? connection) => m_connection = connection;
 
-        /// <summary>
-        /// Call before attaching the connection to the new host. Its Welcome then updates the player list instead of being
-        /// ignored as a duplicate.
-        /// </summary>
         public void BeginReconnect() => IsReconnecting = IsWelcomed;
 
         public void OnConnecting(ConnectionInfo info) { }
@@ -91,22 +73,16 @@ namespace WhiteKnuckleTogether {
 
         public IEnumerable<WKTPlayer> GetPlayersEnumerable() => m_playerMap.Values;
 
-        /// <summary>Who takes over if the current host leaves without saying so. See <see cref="WKTHostSuccession"/>.</summary>
         public bool TryPickSuccessor(out WKTPlayer? successor) {
             successor = null;
             return HostPlayer != null && WKTHostSuccession.TryPickSuccessor(m_playerMap, HostPlayer.Id, out successor);
         }
 
-        /// <summary>Sends a gameplay message to the host. Dropped until <see cref="CanSendGameplay"/>.</summary>
         public void Send(NetDataWriter writer, SendType sendType) {
             if (CanSendGameplay)
                 SendRaw(writer, sendType);
         }
 
-        /// <summary>
-        /// Hello followed by the local progression profile. A profile too large to send is replaced by an empty one,
-        /// which locks more content for everyone instead of failing to join.
-        /// </summary>
         internal void WriteHello(NetDataWriter writer) {
             WKTMessageDispatcher.BeginMessage(writer, WKTMessageId.Hello);
             new WKTHelloMessage(WKTNetworkConsts.PROTOCOL_VERSION, m_gameVersion, m_modVersion).Write(writer);
@@ -190,16 +166,11 @@ namespace WhiteKnuckleTogether {
         private void HandlePlayerLeft(NetDataReader reader) {
             if (!IsWelcomed) return;
             if (!reader.TryGetByte(out var playerId)) return;
-            // The host and the local player never "leave" through this message. Losing the host is a disconnect.
             if (playerId == HostPlayer!.Id || playerId == LocalPlayer!.Id) return;
             if (!m_playerMap.Remove(playerId, out var player)) return;
             PlayerDisconnectedEvent?.Invoke(player);
         }
 
-        /// <summary>
-        /// The new host's Welcome after a migration. Players in both lists keep their objects, so nothing about them is
-        /// rebuilt. Only players the new host does not know are removed, and only players this client did not know are added.
-        /// </summary>
         private void HandleReconnectWelcome(NetDataReader reader) {
             if (!WKTWelcomeMessage.TryRead(reader, m_entryBuffer, out var localPlayerId) || localPlayerId != LocalPlayer!.Id) {
                 m_entryBuffer.Clear();

@@ -2,11 +2,6 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// An item cosmetic with a swap item destroys the item and spawns a different one in its place. Cosmetics differ per
-    /// player, so in a multiplayer run that would give players different objects and shift every roll after it. Such
-    /// cosmetics are skipped there; cosmetics that only change the item's hand sprite or mesh still apply.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.RunSync), HarmonyPatch(typeof(Item), nameof(Item.Initialize))]
     internal sealed class ItemInitializeCosmetic_Patch {
         [UsedImplicitly]

@@ -3,11 +3,6 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The host binds the Bazaar's stock to clients again once the trader has set it up. Each item registers while it is
-    /// still being made, before it is put on its stand and tagged for sale, so clients would otherwise get it untagged: their
-    /// trading post then took every item for one the player brings, and the stock was free to use.
-    /// </summary>
     [HarmonyPatch(typeof(ENV_RoachTrader.RoachTradeGroup), nameof(ENV_RoachTrader.RoachTradeGroup.Spawn))]
     internal sealed class BazaarStock_Patch {
         [UsedImplicitly]
@@ -21,11 +16,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A purchase at the Bazaar's trading post clears the paid items' for-sale state on the buyer's machine only; the host's
-    /// copies are paid too and bound to everyone again (see <see cref="WKTWorldSync.OnLocalPaid"/>). A post that destroys
-    /// what the player brings at once does so while <see cref="IsTrading"/>, so a client's are removed by the host too.
-    /// </summary>
     [HarmonyPatch(typeof(ENV_Barterer), nameof(ENV_Barterer.TryPurchase))]
     internal sealed class BazaarPurchase_Patch {
         private static readonly List<Item_Object> s_forSale = new();
@@ -58,16 +48,10 @@ namespace WhiteKnuckleTogether {
         private static void Finalizer() => IsTrading = false;
     }
 
-    /// <summary>
-    /// The roach trader takes what a player paid with: it sweeps the items away and destroys them a moment later on the buyer's
-    /// machine. Those a client paid with are the host's world items, so the host removes its copies when the sweep ends, or
-    /// the client would get them back where they lay.
-    /// </summary>
     [HarmonyPatch(typeof(ENV_RoachTrader), nameof(ENV_RoachTrader.OnPurchase))]
     internal sealed class BazaarSold_Patch {
         private static readonly HashSet<Item> s_sold = new();
 
-        /// <summary>Whether <paramref name="item"/> was paid to the trader here, forgetting it: it is being destroyed.</summary>
         public static bool TakeSold(Item item) => s_sold.Count > 0 && s_sold.Remove(item);
 
         [UsedImplicitly]
@@ -80,7 +64,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Leaving a Bazaar by its hatch takes everyone in one out with the player who left (see <see cref="WKTBazaar"/>).</summary>
     [HarmonyPatch(typeof(M_Chamber), nameof(M_Chamber.LeaveChamber))]
     internal sealed class BazaarLeave_Patch {
         [UsedImplicitly]

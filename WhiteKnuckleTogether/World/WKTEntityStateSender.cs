@@ -4,21 +4,10 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The sending side of world object states: the host's for everyone, or a client's for the objects it simulates. Each send
-    /// tick, objects are submitted with their current state; only what changed since the last send goes out, plus a full
-    /// keyframe every <see cref="KEYFRAME_INTERVAL"/> so lost packets and newly close clients catch up. Each recipient only
-    /// gets objects within its relevance distance, or seen from far away, batched into packets below
-    /// <see cref="WKTEntityState.MAX_PACKET_SIZE"/>.
-    /// A sender that <see cref="SendsMotion"/> adds velocity to every pose and the engaged player when it changes, for the
-    /// host to hand on when authority moves. Pure and allocation free after warm-up.
-    /// </summary>
     public sealed class WKTEntityStateSender {
         public const float RELEVANCE_DISTANCE = 160f;
         public const double KEYFRAME_INTERVAL = 1.0;
-        /// <summary>Moves smaller than this are not sent.</summary>
         public const float POSITION_EPSILON = 0.005f;
-        /// <summary>Turns smaller than this, in degrees, are not sent.</summary>
         public const float ROTATION_EPSILON = 0.25f;
         public const float ANIMATOR_EPSILON = 0.001f;
         private readonly Dictionary<ushort, Tracked> m_tracked = new(256);
@@ -33,21 +22,12 @@ namespace WhiteKnuckleTogether {
 
         public WKTEntityStateSender(bool sendsMotion = false) => SendsMotion = sendsMotion;
 
-        /// <summary>Starts a send tick, dropping anything submitted but not flushed.</summary>
         public void BeginTick() {
             m_pending.Clear();
             m_animatorUsed = 0;
             m_statesUsed = 0;
         }
 
-        /// <summary>
-        /// Submits an object's current state, in world-offset-corrected space. It is queued if anything changed since it was
-        /// last sent, or a keyframe is due. <paramref name="animatorValues"/> beyond
-        /// <see cref="WKTEntityState.MAX_ANIMATOR_VALUES"/> and <paramref name="animatorStates"/> beyond
-        /// <see cref="WKTEntityState.MAX_ANIMATOR_LAYERS"/> are ignored. The motion and engaged player only go out when
-        /// <see cref="SendsMotion"/>. <paramref name="skipFor"/> is a recipient this state is never flushed to. A
-        /// <paramref name="farVisible"/> object, which players see from beyond the relevance distance, goes to every recipient.
-        /// </summary>
         public void Submit(ushort handle, in WKTEntityPose pose, float health, bool dead, ReadOnlySpan<float> animatorValues, double now,
                            ReadOnlySpan<int> animatorStates = default, byte aiBits = 0, in WKTEntityMotion motion = default,
                            byte skipFor = WKTEntityAuthority.NOBODY, bool farVisible = false) {
@@ -118,7 +98,6 @@ namespace WhiteKnuckleTogether {
                 tracked.LastKeyframe = now;
         }
 
-        /// <summary>Forgets an object, so it starts with a keyframe if it comes back.</summary>
         public void Forget(ushort handle) => m_tracked.Remove(handle);
 
         public void Clear() {
@@ -126,12 +105,6 @@ namespace WhiteKnuckleTogether {
             BeginTick();
         }
 
-        /// <summary>
-        /// Writes the queued states relevant to <paramref name="recipient"/> at <paramref name="clientPosition"/>
-        /// (world-offset-corrected): those within <paramref name="relevance"/> of it and not submitted to skip it.
-        /// <paramref name="beginPacket"/> returns a writer with the message id written; <paramref name="sendPacket"/> sends it.
-        /// Returns how many packets were sent.
-        /// </summary>
         public int Flush(Vector3 clientPosition, ushort sequence, Func<NetDataWriter> beginPacket, Action<NetDataWriter> sendPacket,
                          byte recipient = WKTEntityAuthority.NOBODY, float relevance = RELEVANCE_DISTANCE) {
             NetDataWriter? writer = null;

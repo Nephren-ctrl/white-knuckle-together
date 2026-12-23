@@ -1,9 +1,4 @@
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Set while a puppet's melee hit check is replayed against the local player. The swing's end event and miss sound come
-    /// from the machine simulating it already, so the replay keeps them quiet here; what a hit on the local player sets off
-    /// still plays. Events are matched by reference, so this stays pure and can be tested without Unity. Single-threaded.
-    /// </summary>
     internal static class WKTMeleeReplay {
         private static object? s_endEvent;
         private static string? s_missSound;

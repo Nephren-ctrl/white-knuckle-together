@@ -3,13 +3,7 @@ using System.Reflection;
 using HarmonyLib;
 using JetBrains.Annotations;
 
-// Perks that act on the world act on it for everyone in a shared world. See WKTWorldPerks. Not critical: without them, each
-// player's world perks only act on their own machine, as before.
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Spawn tables weighted by a perk count it if any player has it, so every machine fills levels the same way from the
-    /// shared seed (Funniest Timeline's roaches, Piton Enthusiast's pitons and the like).
-    /// </summary>
     [HarmonyPatch(typeof(SSM_PerkChecker), nameof(SSM_PerkChecker.Check))]
     internal sealed class PerkChecker_Patch {
         [UsedImplicitly]
@@ -20,7 +14,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>A client's item spawners and hunters run on the host instead, which spawns them for everyone.</summary>
     [HarmonyPatch]
     internal sealed class ClientWorldPerkBlock_Patch {
         [UsedImplicitly]

@@ -2,20 +2,12 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// One sample of a player's pose, sent unreliably at <see cref="WKTNetworkConsts.SEND_RATE"/>. The sequence is
-    /// the sender's send tick (see <see cref="WKTSendClock"/>), so receivers can order samples and place them on the
-    /// sender's timeline even when packets are lost, duplicated or reordered.
-    /// </summary>
     public readonly struct WKTPlayerState {
-        /// <summary>Flags byte, stamina byte and the grab point.</summary>
         public const int HAND_SIZE = sizeof(byte) * 2 + sizeof(float) * 3;
-        /// <summary>Newest sound number, sound count, then every slot's id and material, used or not.</summary>
         public const int SOUNDS_SIZE = sizeof(byte) * 2 + sizeof(byte) * 2 * WKTPlayerSounds.CAPACITY;
         public const int SIZE = sizeof(ushort) + sizeof(float) * 5 + sizeof(byte) * 3 + HAND_SIZE * 2 + SOUNDS_SIZE;
         private const byte c_body_dead = 1 << 0;
         private const byte c_body_grounded = 1 << 1;
-        /// <summary>A <see cref="WKTPlatformRef"/> follows the sounds.</summary>
         private const byte c_body_platform = 1 << 2;
         private const byte c_known_body_flags = c_body_dead | c_body_grounded | c_body_platform;
         private const byte c_flag_grabbing = 1 << 0;
@@ -50,11 +42,6 @@ namespace WhiteKnuckleTogether {
                 Pose.Platform.Write(writer);
         }
 
-        /// <summary>
-        /// Fails on truncated data, non-finite or out-of-range values, unknown body or hand flags, a free hand that hangs, more than
-        /// <see cref="WKTPlayerSounds.CAPACITY"/> sounds, unknown sound ids and a bad platform. A free hand's grab point and unused sound
-        /// slots are ignored. Trailing bytes are ignored.
-        /// </summary>
         public static bool TryRead(NetDataReader reader, out WKTPlayerState state) {
             state = default;
             if (reader.AvailableBytes < SIZE) return false;

@@ -2,11 +2,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A slug grub faces left or right at random once made (its <c>Start</c> mirrors it on each machine by itself), and its
-    /// Update wakes it while something it fears is near or it is in a bag. Puppets show the simulating machine's side and
-    /// whether it is awake.
-    /// </summary>
     internal sealed class WKTSlugGrubPresenter : WKTPuppetPresenterBase {
         private const byte c_mirrored = 1;
         private const byte c_awake = 2;

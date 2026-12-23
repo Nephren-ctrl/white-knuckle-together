@@ -7,16 +7,7 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using TongueState = Barnacle_Tongue_Core.TongueState;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Barnacle tongues in a synced co-op run. The host decides what each tongue does: when it reaches, where it aims and when
-    /// it pulls back, and tells clients whenever that changes. A client's puppet tongue animates from that, and checks only
-    /// whether it hits that client's own player. When it does, the client grabs its player at once and tells the host, which
-    /// gives the tongue to the first player to claim it. A player who breaks free on their own screen tells the host too, and
-    /// so does a player who breaks a tongue by hitting it, whoever it held.
-    /// Owned by <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTTongueSync {
-        /// <summary>How far above a remote player's feet a tongue holding them reaches.</summary>
         private const float c_remote_hold_height = 1f;
         private const string c_latch_sound = "barnacle:latch";
         private static readonly AccessTools.FieldRef<Barnacle_Tongue_Core, Barnacle_Tongue_Interface_Module_Basic> s_interface =
@@ -36,7 +27,6 @@ namespace WhiteKnuckleTogether {
             AccessTools.Method(typeof(Barnacle_Tongue_Basic), "PullTarget"));
         private readonly WKTWorldSync m_sync;
         private readonly WKTNetwork m_network;
-        /// <summary>Host: what each tongue last told clients. Client: what the host last said about each tongue.</summary>
         private readonly Dictionary<(ushort Handle, byte Tongue), TongueRecord> m_records = new();
         private readonly List<(ushort, byte)> m_keyScratch = new();
 
@@ -45,7 +35,6 @@ namespace WhiteKnuckleTogether {
             m_network = network;
         }
 
-        /// <summary>The tongues of a barnacle, when it has the basic kind every barnacle uses.</summary>
         private static List<Barnacle_Tongue_Basic>? GetTongues(DEN_Barnacle barnacle) =>
             barnacle.tongueInterface is Barnacle_Tongue_Interface_Module_Basic basic ? basic.tongues : null;
 
@@ -53,7 +42,6 @@ namespace WhiteKnuckleTogether {
 
         #region Host
 
-        /// <summary>Host only: tells clients about every tongue of <paramref name="barnacle"/> that changed. Called each send tick.</summary>
         public void HostPoll(ushort handle, DEN_Barnacle barnacle) {
             var tongues = GetTongues(barnacle);
             if (tongues == null) return;
@@ -79,7 +67,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The player a tongue holds: the host's own, or the remote player a proxy stands in for.</summary>
         private byte GetPlayerId(GameEntity? entity) {
             if (entity == null) return WKTTongueEvent.NOBODY;
             if (entity is WKTPlayerProxy proxy) return proxy.PlayerId;
@@ -87,7 +74,6 @@ namespace WhiteKnuckleTogether {
             return local != null && entity == ENT_Player.playerObject ? local.Id : WKTTongueEvent.NOBODY;
         }
 
-        /// <summary>Host only: a client's player was grabbed by, broke free of, or broke one of a barnacle's tongues.</summary>
         public void OnPlayerHit(WKTPlayer sender, DEN_Barnacle barnacle, in WKTPlayerHit hit) {
             var tongues = GetTongues(barnacle);
             if (tongues == null || hit.Part >= tongues.Count || tongues[hit.Part] == null || barnacle.dead) return;
@@ -98,7 +84,6 @@ namespace WhiteKnuckleTogether {
                 case WKTPlayerHitKind.Grabbed:
                     if (proxy == null || held == proxy) return;
                     if (held != null || s_state(tongue) == TongueState.retracting) {
-                        // Someone was first, or the tongue already let go: the client lets go too.
                         SendCurrent(sender, hit.Handle, hit.Part, tongue);
                         return;
                     }
@@ -114,7 +99,6 @@ namespace WhiteKnuckleTogether {
                         tongue.DropTarget();
                     return;
                 case WKTPlayerHitKind.Broken:
-                    // The game's own break: the tongue lets go of whoever it holds and pulls back, which reaches every client.
                     if (s_state(tongue) is TongueState.reaching or TongueState.grabbing)
                         tongue.KillTongue();
                     return;
@@ -128,7 +112,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToPlayer(player, writer, SendType.Reliable);
         }
 
-        /// <summary>Host only: tells a player who (re)connected where every tongue stands.</summary>
         public void SendAll(WKTPlayer player) {
             foreach (var pair in m_records) {
                 var record = pair.Value;
@@ -138,10 +121,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Host only: whether a tongue's own hit check may run. It never grabs a remote player itself: that is decided on their
-        /// screen and claimed with a <see cref="WKTPlayerHit"/>.
-        /// </summary>
         public static bool AllowHostScan(Barnacle_Tongue_Basic tongue) {
             var tongueInterface = s_interface(tongue);
             if (tongueInterface == null || tongue.tongue == null) return true;
@@ -166,9 +145,7 @@ namespace WhiteKnuckleTogether {
             if (!m_sync.TryGetIdentity(tongueEvent.Handle, out var identity) || identity!.Entity is not DEN_Barnacle barnacle || barnacle.dead) return;
             var tongues = GetTongues(barnacle);
             if (tongues == null || tongueEvent.Tongue >= tongues.Count || tongues[tongueEvent.Tongue] == null) return;
-            // A barnacle in a level that just loaded here may not have set its tongues up yet; the record waits for the next.
             if (s_interface(tongues[tongueEvent.Tongue]) == null) return;
-            // The puppet's reach and retract sounds play here, as the host's tongue made them.
             WKTLocalReplayScope.Enter();
             try {
                 Apply(tongueEvent.Handle, tongueEvent.Tongue, tongues[tongueEvent.Tongue], record);
@@ -178,7 +155,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Client only: makes a puppet tongue do what the host's does.</summary>
         private void Apply(ushort handle, byte index, Barnacle_Tongue_Basic tongue, TongueRecord record) {
             var local = ENT_Player.playerObject;
             var localId = m_network.LocalPlayer?.Id ?? WKTTongueEvent.NOBODY;
@@ -193,7 +169,6 @@ namespace WhiteKnuckleTogether {
                     break;
                 case TongueState.grabbing when record.Grabbed == localId:
                     record.ClaimPending = false;
-                    // The host gave this tongue our player, but it no longer holds us here: let it go there too.
                     if (!holdsLocal)
                         SendHit(handle, WKTPlayerHitKind.Released, index);
                     break;
@@ -215,7 +190,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The tongue's latch sound, as <c>Barnacle_Tongue_Basic</c> plays it where the tongue lands.</summary>
         private static void PlayLatch(DEN_Barnacle barnacle, Vector3 point) {
             if (barnacle.clipHandler == null) return;
             WKTLocalReplayScope.Enter();
@@ -232,16 +206,11 @@ namespace WhiteKnuckleTogether {
             tongue.Extend();
         }
 
-        /// <summary>Lets go of the local player because the host said so, which is not reported back.</summary>
         private static void Release(Barnacle_Tongue_Basic tongue, TongueRecord record) {
             record.HeldLocal = false;
             tongue.DropTarget();
         }
 
-        /// <summary>
-        /// Client only: runs instead of a puppet tongue's own AI. It never decides where to reach; it follows the host, hits only
-        /// the local player, pulls the local player while holding them, and reports grabs and escapes.
-        /// </summary>
         public void PuppetTick(Barnacle_Tongue_Basic tongue, DEN_Barnacle barnacle, float distance) {
             if (!barnacle.TryGetComponent<WKTNetIdentity>(out var identity) || identity.Handle == 0) return;
             var tongues = GetTongues(barnacle);
@@ -267,7 +236,6 @@ namespace WhiteKnuckleTogether {
                         tongue.tongue.gameObject.SetActive(false);
                     break;
                 case TongueState.reaching when record.Grabbed != WKTTongueEvent.NOBODY && record.Grabbed != localId:
-                    // Holding another player: the tongue follows them.
                     if (TryGetRemotePosition(record.Grabbed, out var held))
                         s_targetPoint(tongue) = held + Vector3.up * c_remote_hold_height;
                     s_hasLatched(tongue) = true;
@@ -296,7 +264,6 @@ namespace WhiteKnuckleTogether {
             record.HeldLocal = holdsLocal;
         }
 
-        /// <summary>The game's own hit check, limited to the local player: a hit on anything else is the host's to decide.</summary>
         private static void ScanLocal(Barnacle_Tongue_Basic tongue) {
             WKTPuppetHitScope.Enter();
             try {
@@ -330,10 +297,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToHost(writer, SendType.Reliable);
         }
 
-        /// <summary>
-        /// Client only: a puppet tongue broke here, from the local player's hits on it. The host's tongue breaks the same way.
-        /// The host's word only ever retracts a tongue, never breaks it, so this is always the local player's doing.
-        /// </summary>
         public void OnPuppetTongueKilled(Barnacle_Tongue_Basic tongue, DEN_Barnacle barnacle) {
             if (!barnacle.TryGetComponent<WKTNetIdentity>(out var identity) || identity.Handle == 0) return;
             var tongues = GetTongues(barnacle);
@@ -342,7 +305,6 @@ namespace WhiteKnuckleTogether {
             SendHit(identity.Handle, WKTPlayerHitKind.Broken, (byte)index);
         }
 
-        /// <summary>Whether a tongue belongs to a client puppet, whose own AI must not run.</summary>
         public static bool IsPuppetTongue(Barnacle_Tongue_Basic tongue, out DEN_Barnacle? barnacle) {
             barnacle = GetBarnacle(tongue);
             return barnacle != null && WKTWorldSync.IsPuppet(barnacle);
@@ -350,7 +312,6 @@ namespace WhiteKnuckleTogether {
 
         #endregion
 
-        /// <summary>Forgets a barnacle that went away.</summary>
         public void Forget(ushort handle) {
             m_keyScratch.Clear();
             foreach (var key in m_records.Keys) {
@@ -367,11 +328,8 @@ namespace WhiteKnuckleTogether {
         private sealed class TongueRecord {
             public byte State;
             public byte Grabbed = WKTTongueEvent.NOBODY;
-            /// <summary>Wire position of where the tongue reaches.</summary>
             public Vector3 Target;
-            /// <summary>Client only: the tongue held the local player last frame.</summary>
             public bool HeldLocal;
-            /// <summary>Client only: a grab was reported and the host has not answered yet.</summary>
             public bool ClaimPending;
         }
     }

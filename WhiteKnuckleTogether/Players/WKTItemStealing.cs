@@ -7,21 +7,11 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The lobby's Item Stealing setting: holding grab with an empty hand on another player's hand that holds an item, while
-    /// looking at it, takes the item. The request goes through the host to the victim, whose machine takes the item out of
-    /// their hand and sends it back with its data, through the host, to the thief. The thief cannot use it until they let go
-    /// of that hand's button, so the grab that took it does not also fire it.
-    /// </summary>
     internal sealed class WKTItemStealing : MonoBehaviour {
-        /// <summary>How long grab must be held on the hand.</summary>
         public const float HOLD_TIME = 0.2f;
-        /// <summary>How far away a hand can be taken from.</summary>
         public const float REACH = 2.5f;
-        /// <summary>How close to the hand the view must pass.</summary>
         public const float HAND_RADIUS = 0.3f;
         private static readonly bool[] s_locked = new bool[2];
-        /// <summary>Internal to the game: whether the player's perks let a hand hold an item (since v0.70, such as a cut-off hand).</summary>
         private static readonly Func<ENT_Player.Hand, Item, bool> s_canHold =
             AccessTools.MethodDelegate<Func<ENT_Player.Hand, Item, bool>>(AccessTools.Method(typeof(ENT_Player.Hand), "CanHoldItem"));
         private readonly WKTItemSteal m_steal = new();
@@ -31,11 +21,9 @@ namespace WhiteKnuckleTogether {
         private readonly bool[] m_sent = new bool[2];
         private WKTNetwork m_network = null!;
         private WKTPlayerSync m_players = null!;
-        /// <summary>The player and hand whose held item shows its outline, or <see cref="byte.MaxValue"/> for none.</summary>
         private byte m_outlinedPlayer = byte.MaxValue;
         private byte m_outlinedHand;
 
-        /// <summary>Set while a stolen item goes into the thief's hand, which is not a find.</summary>
         public static bool IsGiving { get; private set; }
 
         private bool IsHost => m_network.Mode == NetworkMode.Host;
@@ -74,10 +62,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// The item in another player's hand shows its outline only while the local player could steal it: stealing is on, they
-        /// are alive with a hand free, and they look at it.
-        /// </summary>
         private void UpdateOutline(ENT_Player? local) {
             var victim = byte.MaxValue;
             var victimHand = (byte)0;
@@ -104,13 +88,8 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>Whether the local player cannot use what is in <paramref name="hand"/> yet, having just stolen it.</summary>
         public static bool IsLocked(int hand) => hand is >= 0 and < 2 && s_locked[hand];
 
-        /// <summary>
-        /// The nearest hand holding an item that the view ray from <paramref name="origin"/> along <paramref name="direction"/>
-        /// passes within <paramref name="radius"/> of, no farther than <paramref name="reach"/>; its distance along the ray. Pure.
-        /// </summary>
         public static bool IsAimedAt(Vector3 origin, Vector3 direction, Vector3 hand, float reach, float radius, out float along) {
             var offset = hand - origin;
             along = Vector3.Dot(offset, direction);
@@ -168,7 +147,6 @@ namespace WhiteKnuckleTogether {
             return bestAlong < float.PositiveInfinity;
         }
 
-        /// <summary>Sends a step on its way: the host routes it, a client sends it to the host.</summary>
         private void Send(WKTItemSteal steal) {
             if (IsHost) {
                 Route(steal);
@@ -179,7 +157,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToHost(writer, SendType.Reliable);
         }
 
-        /// <summary>Host only: a request goes to the victim, a hand-over to the thief, handled here when that is the host.</summary>
         private void Route(WKTItemSteal steal) {
             var target = steal.Kind == WKTItemSteal.KIND_REQUEST ? steal.VictimId : steal.ThiefId;
             if (m_network.LocalPlayer is { } me && me.Id == target) {
@@ -195,7 +172,6 @@ namespace WhiteKnuckleTogether {
         private void OnSteal(WKTPlayer sender, NetDataReader reader) {
             if (!WKTItemSteal.TryRead(reader, m_steal)) return;
             if (IsHost) {
-                // Each step speaks only for whoever sent it: the thief asks, the victim hands over.
                 var from = m_steal.Kind == WKTItemSteal.KIND_REQUEST ? m_steal.ThiefId : m_steal.VictimId;
                 if (sender.IsHost || sender.Id != from) return;
                 Route(m_steal);
@@ -213,7 +189,6 @@ namespace WhiteKnuckleTogether {
                 Receive(steal);
         }
 
-        /// <summary>The local player is the victim: the item leaves their hand, unless it changed or cannot be let go.</summary>
         private void HandOver(WKTItemSteal steal) {
             var inventory = Inventory.instance;
             var local = ENT_Player.playerObject;
@@ -234,7 +209,6 @@ namespace WhiteKnuckleTogether {
             Send(steal);
         }
 
-        /// <summary>The local player is the thief: the item goes into the hand that took it, or the bag if that hand is full now.</summary>
         private void Receive(WKTItemSteal steal) {
             var inventory = Inventory.instance;
             Item_Object? prefab;
@@ -252,7 +226,6 @@ namespace WhiteKnuckleTogether {
             clone.data ??= new List<string>();
             clone.data.Clear();
             clone.data.AddRange(steal.ItemData);
-            // The clone shares the prefab's modules until loaded into its own.
             clone.Load();
             WKTItemModules.Unpack(clone);
             IsGiving = true;

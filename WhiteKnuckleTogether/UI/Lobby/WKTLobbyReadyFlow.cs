@@ -5,12 +5,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The lobby's way into a run. Only the host has the first screen's button into the trinket screen, and pressing it takes
-    /// every player there, late joiners included (<see cref="WKTNetwork.LobbyPicking"/>); only the host can take them back.
-    /// There, the screen's Play button is a Ready button for everyone. Once every player is ready, the run starts after a
-    /// countdown the button shows (<see cref="WKTReadyCheck"/>).
-    /// </summary>
     internal sealed class WKTLobbyReadyFlow : MonoBehaviour {
         private const string c_wait_label = "Waiting for everyone to ready up";
         [SerializeField] private UI_GamemodeScreen_Panel? m_panel;
@@ -33,11 +27,9 @@ namespace WhiteKnuckleTogether {
             m_onPickingChanged = ApplyPicking;
             m_onPlayer = _ => OnReadyChanged();
             if (m_ready != null) {
-                // The game's own listener would load the gamemode at once.
                 m_ready.onClick = new Button.ButtonClickedEvent();
                 m_ready.onClick.AddListener(ToggleReady);
             }
-            // After the game's own listeners, which open and close the trinket screen on the host.
             if (m_escape != null)
                 m_escape.onClick.AddListener(() => m_network.SetLobbyPicking(true));
             if (m_back != null)
@@ -55,7 +47,6 @@ namespace WhiteKnuckleTogether {
             OnReadyChanged();
         }
 
-        /// <summary>Again after the game's own set up of a new panel, which opens it on its first screen.</summary>
         [UsedImplicitly]
         private void Start() => ApplyPicking();
 
@@ -95,7 +86,6 @@ namespace WhiteKnuckleTogether {
 
         private void ToggleReady() => m_network.SetLocalReady(!m_network.IsLocalReady);
 
-        /// <summary>The host left the trinket screen: everyone goes back with them, unready.</summary>
         private void OnBack() {
             m_network.SetLocalReady(false);
             m_network.SetLobbyPicking(false);
@@ -108,10 +98,6 @@ namespace WhiteKnuckleTogether {
             m_readyText.SetText(m_network.IsLocalReady ? "UNREADY {0}/{1}" : "READY {0}/{1}", m_readyCount, m_total);
         }
 
-        /// <summary>
-        /// Only the host moves the lobby between its screens. Clients have neither the way in nor the way back, and show the
-        /// screen the host is on.
-        /// </summary>
         private void ApplyPicking() {
             var isHost = m_network.Mode == NetworkMode.Host;
             if (m_escape != null)

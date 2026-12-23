@@ -5,13 +5,6 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Mother's judgement at the end of the Symbiosis prison, in a synced co-op run. In singleplayer she lifts the player to
-    /// her platform and, on arrival, checks whether they killed or sacrificed grubs: guilty players are thrown into the Hot
-    /// Zone, the rest walk on to the Infested Labs. The route is shared, so she judges the group once: each player's record is
-    /// sent to the host as they arrive, and once every living player is there (or after a timeout) the host's verdict, guilty
-    /// if anyone is, runs the same branch on every machine.
-    /// </summary>
     internal sealed class WKTMotherJudgement : MonoBehaviour {
         private const string c_stat = "grubs-used";
         private const string c_flag = "session_sacrificed_grub";
@@ -79,13 +72,11 @@ namespace WhiteKnuckleTogether {
             ApplyVerdict(guilty);
         }
 
-        /// <summary>Whether a stat check is Mother's judgement: the grubs-used check paired with the sacrificed-grub flag.</summary>
         public static bool IsJudgement(UT_StatChecker checker, out UT_CheckFlag? flag) {
             flag = null;
             return checker.statName == c_stat && checker.TryGetComponent(out flag) && flag!.flagName == c_flag;
         }
 
-        /// <summary>Whether the game would find a player guilty: too many grubs used, or one sacrificed. Pure.</summary>
         public static bool IsGuilty(int grubsUsed, UT_StatChecker.Evaluation evaluation, int limit, bool sacrificed) {
             var overLimit = evaluation switch {
                 UT_StatChecker.Evaluation.equals => grubsUsed == limit,
@@ -96,7 +87,6 @@ namespace WhiteKnuckleTogether {
             return overLimit || sacrificed;
         }
 
-        /// <summary>The local player arrived before Mother: their record goes to the host instead of being judged here.</summary>
         public void OnLocalArrived(UT_StatChecker checker, UT_CheckFlag flag) {
             m_checker = checker;
             m_flag = flag;
@@ -136,7 +126,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Runs the verdict's branch here, once, if the local player is already before Mother; otherwise on arrival.</summary>
         private void ApplyVerdict(bool guilty) {
             m_verdict = guilty ? 1 : 0;
             if (m_checker == null || m_flag == null) return;

@@ -3,10 +3,6 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A bool level scripting sets on an animator that is switched off right now is kept and set once it plays again (see
-    /// <see cref="WKTAnimatorMemory"/>). Only in a multiplayer run; singleplayer only switches levels off far behind the player.
-    /// </summary>
     [HarmonyPatch(typeof(UT_SimpleAnimatorController), nameof(UT_SimpleAnimatorController.SetAnimatorBool))]
     internal sealed class AnimatorBoolMemory_Patch {
         [UsedImplicitly]
@@ -20,10 +16,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A trigger set on an animator that is switched off right now, by a world event the host applied, is set once it plays
-    /// again (see <see cref="WKTAnimatorMemory"/>). Only while such an event is applied here, so gameplay code is untouched.
-    /// </summary>
     [HarmonyPatch(typeof(Animator), nameof(Animator.SetTrigger), typeof(string))]
     internal sealed class AnimatorTriggerMemory_Patch {
         [UsedImplicitly]

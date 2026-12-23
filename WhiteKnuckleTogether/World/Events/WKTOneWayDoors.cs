@@ -3,39 +3,13 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Hatches that shut below the group for good in a synced co-op run, and what keeps anyone from being left under them:
-    /// <list type="bullet">
-    /// <item>The giant airlock under the first computer room (<c>Campaign_Interlude_Silo_To_Pipeworks</c>), which its two
-    /// buttons shut. Neither button presses until every living player is above the hatch.</item>
-    /// <item>The vent hatch out of the Teeth's shaft (<c>M3_Habitation_Shaft_To_Pier</c>), which the group's gate shuts once
-    /// everyone climbed through.</item>
-    /// <item>The floor hatch into the Tangled Sink's exit room (<c>Campaign_Interlude_Sink_To_Pipeworks</c>), which the room's
-    /// seal button shuts once everyone is in the room (see <see cref="WKTGatherCheck"/>), or the rising goo presses by
-    /// itself.</item>
-    /// <item>The Expulsion Chute's floor hatch out (<c>Campaign_Interlude_Chute_To_Habitation</c>), which its seal trigger shuts
-    /// once everyone climbed well above it, or the rising goo by itself.</item>
-    /// </list>
-    /// As a last resort, a living local player who somehow ends up under one of them once it shut behind the group, with
-    /// another living player above it, is moved to the highest such player after <see cref="LEFT_BEHIND_SECONDS"/>, crouched
-    /// so they fit wherever that player is. Owned by <see cref="WKTDoorSync"/>.
-    /// </summary>
     internal sealed class WKTOneWayDoors {
-        /// <summary>How far under a hatch a player must be to count as left below it.</summary>
         public const float BELOW_MARGIN = 2f;
-        /// <summary>How far above a hatch another player must be for the one below to be moved to them.</summary>
         public const float ABOVE_MARGIN = 1f;
-        /// <summary>How long a player must be stuck under a shut hatch before they are moved.</summary>
         public const float LEFT_BEHIND_SECONDS = 4f;
-        /// <summary>How long the wait panel keeps saying who is missing after a button would not press.</summary>
         private const float c_notice_seconds = 4f;
         public const string WAIT_LABEL = "Waiting for everyone to climb above the hatch";
         private static readonly int s_openBool = Animator.StringToHash("open");
-        /// <summary>
-        /// By level, the hatch's path below it, the paths of the buttons that shut it, and the path of the switch whose state
-        /// tells it is shut, or null. A hatch with a switch is shut while the switch is on; an animated one while its animator's
-        /// "open" bool is false; a <see cref="UT_Door"/> while it is not open.
-        /// </summary>
         private static readonly (string Level, string Door, string[] Buttons, string? Seal)[] s_doors = {
             ("Campaign_Interlude_Silo_To_Pipeworks", "Scripting/Doors/Door_Airlock_Giant_01",
                 new[] { "M1_Campaign_Silo_To_Pipeworks_01/Level_Hull/Button.001_BigSiloDoor", "Scripting/Lockdown Sequence/Prop_Button_02_Switch" }, null),
@@ -79,7 +53,6 @@ namespace WhiteKnuckleTogether {
                 m_noticeHatch = null;
         }
 
-        /// <summary>Whether a press of <paramref name="button"/> may go ahead: one that shuts a hatch waits for everyone above it.</summary>
         public bool AllowPress(CL_Button button) {
             var id = button.GetInstanceID();
             foreach (var hatch in m_hatches) {
@@ -106,7 +79,6 @@ namespace WhiteKnuckleTogether {
             WKTWaitHud.Report(WAIT_LABEL, above, living);
         }
 
-        /// <summary>Whether every living player is above a hatch at <paramref name="doorY"/>; <paramref name="above"/> of <paramref name="living"/> are.</summary>
         private static bool CountAbove(float doorY, out int above, out int living) {
             Span<Vector3> positions = stackalloc Vector3[WKTLobbyConsts.MAX_PLAYERS + 1];
             living = WKTGatherCheck.LivingPositions(positions);
@@ -114,7 +86,6 @@ namespace WhiteKnuckleTogether {
             return above >= living;
         }
 
-        /// <summary>How many of <paramref name="positions"/> are above <paramref name="doorY"/>. Pure.</summary>
         public static int CountAbove(ReadOnlySpan<Vector3> positions, float doorY) {
             var above = 0;
             foreach (var position in positions) {
@@ -124,10 +95,6 @@ namespace WhiteKnuckleTogether {
             return above;
         }
 
-        /// <summary>
-        /// Whether a player at <paramref name="localY"/> is left under a shut hatch at <paramref name="doorY"/> while another living
-        /// player is above it, at <paramref name="highestY"/>. Pure.
-        /// </summary>
         public static bool IsLeftBehind(float localY, float doorY, float highestY) =>
             localY < doorY - BELOW_MARGIN && highestY > doorY + ABOVE_MARGIN;
 
@@ -156,7 +123,6 @@ namespace WhiteKnuckleTogether {
             WKT.Instance.Logger.LogInfo($"Left under a shut hatch at y {y:F1}. Moved to the highest player, at y {target.y:F1}.");
         }
 
-        /// <summary>The highest living other player's position. False when there is none.</summary>
         private static bool TryFindHighestOther(out Vector3 position) {
             position = default;
             var found = false;
@@ -186,7 +152,6 @@ namespace WhiteKnuckleTogether {
                 m_seal = seal;
             }
 
-            /// <summary>Shut behind the group.</summary>
             public bool IsShutForGood() {
                 if (m_seal != null) return m_seal.state;
                 if (m_door != null) return !m_door.IsOpen();

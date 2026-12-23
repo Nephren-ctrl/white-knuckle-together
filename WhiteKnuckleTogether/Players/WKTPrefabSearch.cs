@@ -5,15 +5,9 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Finds the projectile prefab an enemy or hand item refers to, by name, so a client can show a shot from its own copy.
-    /// Searches the serialized fields of every component under a root, two levels into plain data objects such as attack
-    /// lists. Callers cache the result: the search is slow.
-    /// </summary>
     internal static class WKTPrefabSearch {
         private const int c_max_depth = 2;
 
-        /// <summary>The projectile prefab named <paramref name="name"/> that some component under <paramref name="root"/> refers to.</summary>
         public static Projectile? FindProjectile(GameObject root, string name) {
             foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true)) {
                 if (component == null) continue;
@@ -53,12 +47,10 @@ namespace WhiteKnuckleTogether {
             return null;
         }
 
-        /// <summary>Game data objects worth looking into: not delegates, not framework types.</summary>
         public static bool IsSearchable(Type type) =>
             type.IsClass && !typeof(Delegate).IsAssignableFrom(type) &&
             (type.Namespace == null || !type.Namespace.StartsWith("System", StringComparison.Ordinal) || typeof(IList).IsAssignableFrom(type));
 
-        /// <summary>An instance's name without the "(Clone)" Unity adds, which is the prefab's name.</summary>
         public static string GetPrefabName(string name) {
             const string clone = "(Clone)";
             var end = name.Length;

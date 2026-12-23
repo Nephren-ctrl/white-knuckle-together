@@ -4,7 +4,6 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Runs <see cref="WKTHostStreaming"/> around the game's level loading pass.</summary>
     [WKTCriticalPatch(WKTPatchCategory.HostSimulation), HarmonyPatch(typeof(WorldLoader), "LoadUnload")]
     internal sealed class WorldLoaderLoadUnload_Patch {
         [UsedImplicitly]
@@ -17,10 +16,8 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Keeps the levels remote players need loaded, where the game would unload them.</summary>
     [WKTCriticalPatch(WKTPatchCategory.HostSimulation), HarmonyPatch]
     internal sealed class WorldLoaderCheckLevelLoad_Patch {
-        /// <summary>The local function <c>CheckLevelLoad</c> inside <c>WorldLoader.LoadUnload</c>.</summary>
         public static MethodInfo FindTarget() {
             foreach (var method in typeof(WorldLoader).GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic)) {
                 if (method.Name.Contains("<LoadUnload>g__CheckLevelLoad"))
@@ -40,7 +37,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Unloads old levels below the lowest living player rather than the local one, on every machine of a synced run.</summary>
     [WKTCriticalPatch(WKTPatchCategory.HostSimulation), HarmonyPatch(typeof(WorldLoader), nameof(WorldLoader.UnloadPreviousLevels))]
     internal sealed class WorldLoaderUnloadPreviousLevels_Patch {
         [UsedImplicitly]

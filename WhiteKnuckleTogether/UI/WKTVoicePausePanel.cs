@@ -5,11 +5,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// While the pause menu is open in a multiplayer run, a panel at the right edge of the screen lists the other players with
-    /// their voice controls (<see cref="WKTVoicePlayerControl"/>), out of the way of the pause menu itself. Lives next to
-    /// <see cref="WKTPlayerSync"/>, so only during a multiplayer run.
-    /// </summary>
     internal sealed class WKTVoicePausePanel : MonoBehaviour {
         private const float c_width = 470f;
         private const float c_margin = 24f;
@@ -19,7 +14,6 @@ namespace WhiteKnuckleTogether {
         private const float c_title_size = 26f;
         private const float c_name_size = 20f;
         private const float c_background_alpha = 0.7f;
-        /// <summary>Above the pause menu, below the chat.</summary>
         private const int c_sorting_order = short.MaxValue - 3;
         private readonly List<GameObject> m_rows = new();
         private GameObject m_canvas = null!;
@@ -43,7 +37,6 @@ namespace WhiteKnuckleTogether {
 
         [UsedImplicitly]
         private void LateUpdate() {
-            // Not over the settings, which open from the pause menu and are wider than it.
             var gameManager = CL_GameManager.gMan;
             var show = WKTMultiplayerPause.IsOpen && (gameManager == null || gameManager.settingsMenu == null || !gameManager.settingsMenu.activeInHierarchy);
             if (show == m_shown) return;
@@ -53,7 +46,6 @@ namespace WhiteKnuckleTogether {
             m_canvas.SetActive(show);
         }
 
-        /// <summary>Lists whoever is in the session right now. Players come and go, so the list is made fresh on every open.</summary>
         private void Rebuild() {
             foreach (var row in m_rows)
                 Destroy(row);
@@ -95,7 +87,6 @@ namespace WhiteKnuckleTogether {
             return row.gameObject;
         }
 
-        /// <summary>Rows stack under the title from the top.</summary>
         private void PlaceRow(RectTransform row) {
             row.anchorMin = new Vector2(0f, 1f);
             row.anchorMax = new Vector2(1f, 1f);

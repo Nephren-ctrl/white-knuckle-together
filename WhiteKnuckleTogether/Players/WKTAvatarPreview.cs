@@ -5,20 +5,6 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A developer view of the local player's own body as others see it, standing <see cref="DISTANCE"/> in front of them and
-    /// facing them, mirroring their look, crouch and held items. Made for checking how held items sit in the hand without a
-    /// second player. Driven by the console command <c>wkt_avatar</c> (not a cheat):
-    /// <list type="bullet">
-    /// <item><c>wkt_avatar</c>: show or hide it.</item>
-    /// <item><c>wkt_avatar hold &lt;prefab&gt;</c>: puts an item in its right hand; without a name, back to what the player holds.</item>
-    /// <item><c>wkt_avatar next</c> / <c>prev</c>: steps through every item in the game.</item>
-    /// <item><c>wkt_avatar dump</c>: logs every item model's shape, for tuning <see cref="WKTHeldItemPose"/>.</item>
-    /// <item><c>wkt_avatar tree &lt;prefab&gt;</c>: logs an item model's renderers.</item>
-    /// <item><c>wkt_avatar turn</c>: turns it a quarter, to see items from the side.</item>
-    /// </list>
-    /// Owned by <see cref="WKTPlayerSync"/>, so it only exists in a multiplayer run.
-    /// </summary>
     internal sealed class WKTAvatarPreview {
         public const string COMMAND = "wkt_avatar";
         public const float DISTANCE = 2.5f;
@@ -28,7 +14,6 @@ namespace WhiteKnuckleTogether {
         private WKTRemotePlayer? m_body;
         private string? m_forcedItem;
         private int m_itemIndex = -1;
-        /// <summary>Quarter turns away from facing the player.</summary>
         private int m_turns;
         private string? m_shownLeft;
         private string? m_shownRight;
@@ -40,14 +25,12 @@ namespace WhiteKnuckleTogether {
             Hide();
         }
 
-        /// <summary>Call every frame after the local pose is built, with the held items' prefab names and the body others are sent.</summary>
         public void Update(in WKTPlayerPose pose, float worldOffset, string? left, string? right, in WKTPlayerBodyState body) {
             if (m_body == null) return;
             m_body.SetBody(body);
             var yaw = pose.Yaw + 180f + m_turns * 90f;
             var forward = Quaternion.Euler(0f, pose.Yaw, 0f) * Vector3.forward;
             var heldRight = m_forcedItem ?? right;
-            // Hands shown held out, as when holding an item; never hanging from a hold that is somewhere else.
             var leftHand = HeldOut(pose.Left, left);
             var rightHand = HeldOut(pose.Right, heldRight);
             var mirrored = new WKTPlayerPose(pose.Position + forward * DISTANCE, yaw, pose.Pitch, pose.Crouch, leftHand, rightHand);
@@ -138,7 +121,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Logs every renderer of an item's model: where it is, whether it shows, and its extent in the model's space.</summary>
         private static void Tree(string prefabName) {
             var prefab = CL_AssetManager.GetItemObjectPrefab(prefabName);
             if (prefab == null) {
@@ -164,7 +146,6 @@ namespace WhiteKnuckleTogether {
             return path;
         }
 
-        /// <summary>Logs each item model's shape in its own space, as <see cref="WKTHeldItemPose"/> reads it.</summary>
         private void Dump() {
             LoadItemNames();
             var sb = new StringBuilder();

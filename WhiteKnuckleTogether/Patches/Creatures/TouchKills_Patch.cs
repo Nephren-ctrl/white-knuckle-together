@@ -7,10 +7,6 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A gasbag pops for a remote player on that player's own screen (see <see cref="WKTTouchKills"/>), so the host's gasbag
-    /// does not pop for their proxy. It still sees and chases them: only its explode scan skips proxies.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_Gasbag), nameof(DEN_Gasbag.ExplodeScan))]
     internal sealed class GasbagExplodeScan_Patch {
         public static readonly MethodInfo OverlapSphere = AccessTools.Method(typeof(Physics), nameof(Physics.OverlapSphere), new[] { typeof(Vector3), typeof(float) });
@@ -24,10 +20,6 @@ namespace WhiteKnuckleTogether {
             count > 0 ? result : throw new InvalidOperationException($"Found nothing to redirect in {where}.");
     }
 
-    /// <summary>
-    /// A roach or critter is squished by a remote player on that player's own screen (see <see cref="WKTTouchKills"/>), so the
-    /// host's never counts a proxy as close enough to squish it. It still flees them.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class SquishReach_Patch {
         public static readonly MethodInfo ClosestPoint = AccessTools.Method(typeof(Collider), nameof(Collider.ClosestPoint), new[] { typeof(Vector3) });
@@ -47,7 +39,6 @@ namespace WhiteKnuckleTogether {
                 $"{__originalMethod.DeclaringType?.Name}.{__originalMethod.Name}");
     }
 
-    /// <summary>A squished critter's removal shows its death effect to everyone (see <see cref="WKTTouchKills.DestroySquished"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_Critter), "AI")]
     internal sealed class CritterSquish_Patch {
         public static readonly MethodInfo Destroy = AccessTools.Method(typeof(Object), nameof(Object.Destroy), new[] { typeof(Object) });

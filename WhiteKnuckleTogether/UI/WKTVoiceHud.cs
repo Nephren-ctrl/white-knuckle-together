@@ -5,10 +5,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// During a multiplayer run, the names of whoever is talking right now, at the left edge of the screen, so a voice can be
-    /// put to a name even when its speaker is out of sight. Rebuilds its text only when someone starts or stops talking.
-    /// </summary>
     internal sealed class WKTVoiceHud : MonoBehaviour {
         private const float c_font_size = 22f;
         private const float c_margin = 24f;

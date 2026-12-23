@@ -5,15 +5,7 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Everything every player carries, on every machine, so a player who leaves the run (quitting, crashing, timing out or
-    /// being kicked) drops it all where they were last seen. Each player sends their own inventory when it changes; the host
-    /// keeps it and relays it to everyone else. Whoever hosts when the player leaves spawns their items, which covers the host
-    /// leaving too: the player who takes over drops the old host's. A dead player's items are not dropped. Owned by
-    /// <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTPlayerInventories {
-        /// <summary>How often the items are packed anyway, so changes to their own state (ammo, charge) are sent too.</summary>
         private const double c_refresh_interval = 5;
         private static readonly AccessTools.FieldRef<Inventory, List<Inventory.Pouch>> s_pouches =
             AccessTools.FieldRefAccess<Inventory, List<Inventory.Pouch>>("pouches");
@@ -22,7 +14,6 @@ namespace WhiteKnuckleTogether {
         private readonly Dictionary<byte, WKTInventorySnapshot> m_byPlayer = new();
         private readonly Stack<WKTInventorySnapshot> m_pool = new();
         private readonly List<PendingDrop> m_pendingDrops = new();
-        /// <summary>The local items last sent, in order, with whether each was used.</summary>
         private readonly List<Item> m_sentItems = new();
         private readonly List<bool> m_sentUsed = new();
         private readonly List<Item> m_walk = new();
@@ -30,10 +21,6 @@ namespace WhiteKnuckleTogether {
         private readonly WKTInventorySnapshot m_scratch = new();
         private double m_nextRefresh;
         private bool m_sentOnce;
-        /// <summary>
-        /// Host only: this machine took over, and once everyone is back it tells each of them what everyone carries. Until
-        /// then, the players still reconnecting would miss what it sends, and the items it drops.
-        /// </summary>
         private bool m_isResyncPending;
 
         public WKTPlayerInventories(WKTWorldSync sync, WKTNetwork network) {
@@ -57,10 +44,6 @@ namespace WhiteKnuckleTogether {
             m_isResyncPending = false;
         }
 
-        /// <summary>
-        /// The host changed. A client sends its own inventory to the new host again, which may have missed it. A new host
-        /// waits for everyone to be back and then sends them all.
-        /// </summary>
         public void OnHostChanged() {
             m_sentOnce = false;
             m_isResyncPending = m_sync.IsHost;
@@ -74,7 +57,6 @@ namespace WhiteKnuckleTogether {
                     SendAllTo(player);
             }
             DropPending();
-            // Checked every frame, so an item dropped right before leaving is gone from the mirror before the host drops it again.
             var inventory = Inventory.instance;
             var local = m_network.LocalPlayer;
             if (inventory == null || local == null) return;
@@ -94,7 +76,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToHost(writer, SendType.Reliable);
         }
 
-        /// <summary>Host only: tells a player who just arrived what everyone carries.</summary>
         public void SendAllTo(WKTPlayer player) {
             if (!m_sync.IsHost || player.IsHost) return;
             var local = m_network.LocalPlayer;
@@ -106,7 +87,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>A client's own inventory reaching the host, or anyone's relayed by the host.</summary>
         public void OnInventory(WKTPlayer sender, NetDataReader reader) {
             if (m_sync.IsHost) {
                 if (sender.IsHost || !WKTInventorySnapshot.TryRead(reader, m_scratch)) return;
@@ -120,10 +100,6 @@ namespace WhiteKnuckleTogether {
                 Store(playerId, m_scratch);
         }
 
-        /// <summary>
-        /// A player left: their items are dropped where they were last seen, by this machine once it is the host. Their
-        /// position and death are last frame's, so it does not matter which other handlers forgot them first.
-        /// </summary>
         public void OnPlayerLeft(byte playerId) {
             if (!m_byPlayer.Remove(playerId, out var items)) return;
             var isKnown = WKTPlayerPositions.TryGetRemote(playerId, out var position, out var dead);
@@ -136,11 +112,6 @@ namespace WhiteKnuckleTogether {
             Release(items);
         }
 
-        /// <summary>
-        /// Drops the items of players who left, on the host. A player who takes over learns it hosts only after the old host
-        /// left, so this waits for a later frame, once everyone is back; on a client, the host drops them and they arrive as
-        /// any other item.
-        /// </summary>
         private void DropPending() {
             if (m_pendingDrops.Count == 0) return;
             if (m_sync.IsHost && WKTPlayerDeaths.Sync is not { IsRunOver: true }) {
@@ -155,7 +126,6 @@ namespace WhiteKnuckleTogether {
             m_pendingDrops.Clear();
         }
 
-        /// <summary>Whether the local items, or whether any was used, differ from those last sent. Leaves them walked.</summary>
         private bool HasChanged(Inventory inventory) {
             Walk(inventory);
             if (m_walk.Count != m_sentItems.Count) return true;
@@ -165,7 +135,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>Fills the scratch snapshot with the local items, packed, and remembers them as the ones sent.</summary>
         private void Collect(Inventory inventory) {
             Walk(inventory);
             m_scratch.Clear();
@@ -184,7 +153,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Lists what the local player carries the way the game's <c>Inventory.GetItems</c> does, without allocating.</summary>
         private void Walk(Inventory inventory) {
             m_walk.Clear();
             if (inventory.itemHands != null) {
@@ -200,14 +168,12 @@ namespace WhiteKnuckleTogether {
             foreach (var pouch in pouches) {
                 if (pouch?.pouchItems == null) continue;
                 foreach (var item in pouch.pouchItems) {
-                    // As in the game, a pouch item already listed is not listed again.
                     if (!m_walk.Contains(item))
                         Add(item);
                 }
             }
         }
 
-        /// <summary>An item the host has yet to give the local player is left out: if the player left now, the host still has it.</summary>
         private void Add(Item? item) {
             if (item != null && !item.hasBeenDestroyed && m_walk.Count < WKTInventorySnapshot.MAX_ITEMS && !m_sync.IsClaimPending(item))
                 m_walk.Add(item);

@@ -2,21 +2,11 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Something happened to a thrown return rebar. Sent client to host, which checks it and passes it on, and host to clients.
-    /// <see cref="Player"/> is whoever it is about: who stuck it, who recalls it, who released it. The host fills it in from
-    /// the sender for everything but its own recall grants. World-offset-corrected.
-    /// </summary>
     public readonly struct WKTReturnRebarEvent {
-        /// <summary>It hit a wall at <see cref="Position"/>, in the level <see cref="LevelKey"/>, and can be climbed.</summary>
         public const byte STUCK = 0;
-        /// <summary>It flies back to <see cref="Player"/>, who gets the item when it arrives.</summary>
         public const byte RECALL = 1;
-        /// <summary>Client to host only: the client wants to recall a rebar whose thrower is dead or gone.</summary>
         public const byte CLAIM = 2;
-        /// <summary>Whoever it flew back to died or left: it flies on from <see cref="Position"/> at <see cref="Velocity"/>, with no owner.</summary>
         public const byte RELEASED = 3;
-        /// <summary>It is gone: it reached whoever recalled it, or its own copy was destroyed some other way.</summary>
         public const byte REMOVED = 4;
         public const int SIZE = sizeof(uint) + sizeof(byte) * 2 + sizeof(ulong) + WKTWire.VECTOR3_SIZE * 2 + WKTWire.QUATERNION_SIZE;
 
@@ -52,7 +42,6 @@ namespace WhiteKnuckleTogether {
             WKTWire.Put(writer, Velocity);
         }
 
-        /// <summary>Fails on truncation, id 0, unknown kinds, a stuck rebar without a level, bad poses and speeds over <see cref="WKTPlayerShot.MAX_SPEED"/>.</summary>
         public static bool TryRead(NetDataReader reader, out WKTReturnRebarEvent rebarEvent) {
             rebarEvent = default;
             if (!reader.TryGetUInt(out var id) || id == 0 || !reader.TryGetByte(out var kind) || kind > REMOVED || !reader.TryGetByte(out var player)) return false;

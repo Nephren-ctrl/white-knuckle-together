@@ -4,32 +4,16 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Something that happened to one world object. Shared by several messages: a despawn carries only the handle, an
-    /// activation change the handle and flag, and a kill or damage request the damage as well. Positions are
-    /// world-offset-corrected.
-    /// </summary>
     public readonly struct WKTEntityEvent {
-        /// <summary>The most damage tags a hit carries besides its type (the game's hits carry two or three).</summary>
         public const int MAX_TAGS = 8;
         public ushort Handle { get; }
-        /// <summary>Activation changes only: whether the object is now active.</summary>
         public bool Active { get; }
-        /// <summary>Kills and damage requests only.</summary>
         public float Amount { get; }
         public string DamageType { get; }
         public Vector3 Position { get; }
         public Vector3 Force { get; }
         public Vector3 Direction { get; }
-        /// <summary>
-        /// Kills and damage requests only: the hit's tags other than its type, such as "player" or "explosive", which damage
-        /// effects, resistances and weaknesses check. Never null.
-        /// </summary>
         public string[] Tags { get; }
-        /// <summary>
-        /// Damage requests only: the fire, wet and shock a hit sets on what it hits (v0.70's <c>DamageInfo.hitEffects</c>, from a
-        /// weapon's own damage), each in [0, <see cref="WKTWire.MAX_AMOUNT"/>]. Zero for none.
-        /// </summary>
         public Vector3 Effects { get; }
 
         private WKTEntityEvent(ushort handle, bool active, float amount, string damageType, Vector3 position, Vector3 force, Vector3 direction,
@@ -54,15 +38,10 @@ namespace WhiteKnuckleTogether {
             string[]? tags = null, Vector3 effects = default) =>
             new(handle, false, amount, damageType ?? string.Empty, position, force, direction, tags ?? Array.Empty<string>(), effects);
 
-        /// <summary>A hit's effects as <see cref="Effects"/> holds them, each kept within [0, <see cref="WKTWire.MAX_AMOUNT"/>].</summary>
         public static Vector3 EffectsOf(float fire, float wet, float shock) => new(Clamp(fire), Clamp(wet), Clamp(shock));
 
         private static float Clamp(float amount) => float.IsNaN(amount) ? 0f : Mathf.Clamp(amount, 0f, WKTWire.MAX_AMOUNT);
 
-        /// <summary>
-        /// A hit's tags to send: those other than its type (which <c>CreateDamageInfo</c> adds back), without empty ones,
-        /// overlong ones or repeats, at most <see cref="MAX_TAGS"/>.
-        /// </summary>
         public static string[] TagsToSend(List<string>? tags, string? damageType) {
             if (tags == null || tags.Count == 0) return Array.Empty<string>();
             var count = 0;
@@ -78,7 +57,6 @@ namespace WhiteKnuckleTogether {
             return kept;
         }
 
-        /// <summary>Adds the tags to a hit rebuilt from this event with <c>CreateDamageInfo</c>, which holds only the type.</summary>
         public void AddTagsTo(List<string> tags) {
             foreach (var tag in Tags) {
                 if (!tags.Contains(tag))
@@ -123,10 +101,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>
-        /// Fails on truncation, handle 0, an amount outside [0, <see cref="WKTWire.MAX_AMOUNT"/>], overlong types or tags, empty
-        /// tags, more than <see cref="MAX_TAGS"/> tags and bad vectors.
-        /// </summary>
         public static bool TryReadDamage(NetDataReader reader, out WKTEntityEvent value) {
             value = default;
             if (!reader.TryGetUShort(out var handle) || handle == 0) return false;

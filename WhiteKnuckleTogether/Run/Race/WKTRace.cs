@@ -8,21 +8,6 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A race. An orb follows whoever is highest, and after a short grace anyone outside it loses health faster the longer
-    /// they stay out. Nobody is revived. The last player alive wins, or the first to finish the run. Every player then sees
-    /// the end of the run with the winner named.
-    /// <para>
-    /// The same orb keeps a co-op group together with <see cref="ModifierId.KeepTogether"/>: it follows the middle of the
-    /// living players instead, and nobody wins; the run ends as co-op's does.
-    /// </para>
-    /// <para>
-    /// The host moves the orb and decides the winner; each machine hurts only its own player, as with all damage. The orb's
-    /// center travels in wire space, so it sits in the same place for everyone whatever their world offset, instanced or
-    /// not (instanced players climb identical worlds).
-    /// </para>
-    /// Lives next to <see cref="WKTRunController"/> in a race, or a co-op run keeping together.
-    /// </summary>
     internal sealed class WKTRace : MonoBehaviour {
         private const float c_send_interval = 0.1f;
         private const float c_client_follow_rate = 8f;
@@ -45,9 +30,7 @@ namespace WhiteKnuckleTogether {
         private int m_started;
         private bool m_hasCenter;
         private bool m_over;
-        /// <summary>A race, rather than a co-op group kept together, which has no winner.</summary>
         private bool m_isRace;
-        /// <summary>Whom this machine saw die, in order, for the places shown at the end.</summary>
         private readonly List<byte> m_eliminated = new();
         private readonly bool[] m_seenDead = new bool[byte.MaxValue + 1];
         private readonly byte[] m_players = new byte[WKTLobbyConsts.MAX_PLAYERS];
@@ -100,7 +83,6 @@ namespace WhiteKnuckleTogether {
             if (isHost)
                 UpdateLeader(player);
             if (!m_hasCenter) return;
-            // A client follows the host's orb, which never lags the leader by more than a quarter radius, and never lags it by more.
             m_center = isHost ? WKTRaceRules.MoveOrb(m_center, m_target, ref m_velocity, m_radius, Time.deltaTime)
                 : WKTRaceRules.ClampLag(Vector3.Lerp(m_center, m_target, 1f - Mathf.Exp(-c_client_follow_rate * Time.deltaTime)), m_target, m_radius);
             m_orb.Position = m_center;
@@ -111,10 +93,6 @@ namespace WhiteKnuckleTogether {
                 CheckElimination();
         }
 
-        /// <summary>
-        /// In place of the game's win at the end of the run, during a race: the first to get there wins for everyone. True
-        /// when the race took it over.
-        /// </summary>
         public static bool TryHandleFinish() {
             var race = Instance;
             if (race == null || !race.m_isRace) return false;
@@ -130,7 +108,6 @@ namespace WhiteKnuckleTogether {
 
         #region Orb
 
-        /// <summary>Host only: the orb's target is the highest living player in a race, else the middle of the living players.</summary>
         private void UpdateLeader(ENT_Player player) {
             var local = m_network.LocalPlayer;
             var count = 0;
@@ -174,7 +151,6 @@ namespace WhiteKnuckleTogether {
 
         #region Local player
 
-        /// <summary>Hurts the local player while they are outside the orb, after the grace, and warns them.</summary>
         private void UpdateLocalPlayer(ENT_Player player) {
             var elapsed = Time.time - m_startTime;
             var local = m_network.LocalPlayer;
@@ -210,7 +186,6 @@ namespace WhiteKnuckleTogether {
 
         #region End
 
-        /// <summary>Host only: ends the race when one player is left alive out of several, or nobody is.</summary>
         private void CheckElimination() {
             if (m_network.AwaitingReconnectCount > 0) return;
             var alive = 0;
@@ -229,7 +204,6 @@ namespace WhiteKnuckleTogether {
             Decide(sender.Id, true);
         }
 
-        /// <summary>Host only: tells everyone who won, then ends the race here too.</summary>
         private void Decide(byte winner, bool finished) {
             if (m_over) return;
             var writer = m_network.BeginMessage(WKTMessageId.RaceOver);
@@ -259,11 +233,9 @@ namespace WhiteKnuckleTogether {
             WKTChat.PostSystem(plain);
             WKTToast.Show(banner);
             ShowResults(winner, won, banner);
-            // Only reaching the end counts as the game's own win; outlasting the others ends the run like a loss.
             WKTPlayerDeaths.ShowRunEnd(won && finished, banner);
         }
 
-        /// <summary>Notes each player's death as it happens here, so the end can tell who lasted longer.</summary>
         private void TrackEliminations() {
             foreach (var player in m_network.GetPlayersEnumerable()) {
                 if (m_seenDead[player.Id] || !WKTPlayerDeaths.IsDead(player.Id)) continue;
@@ -272,7 +244,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Every player's place, on a card over the end of the run.</summary>
         private void ShowResults(byte winner, bool won, string title) {
             TrackEliminations();
             var count = 0;

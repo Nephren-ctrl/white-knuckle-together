@@ -4,10 +4,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The lobby button showing a join code lobby's code, for everyone in it. Clicking it copies the code to share. Hidden in
-    /// other lobbies, and until the host has picked the code.
-    /// </summary>
     internal sealed class WKTLobbyJoinCodeButton : MonoBehaviour {
         public const string LABEL = "Code";
         private TMP_Text? m_label;
@@ -17,10 +13,8 @@ namespace WhiteKnuckleTogether {
         [UsedImplicitly]
         private void Awake() {
             m_label = GetComponentInChildren<TMP_Text>(true);
-            // Hidden through these rather than SetActive, which Unity refuses while the lobby panel is being activated.
             m_group = gameObject.AddComponent<CanvasGroup>();
             m_layout = gameObject.AddComponent<LayoutElement>();
-            // Added here, not where the button is made: the game clones the lobby panel and a clone only keeps what is serialized.
             GetComponent<Button>().onClick.AddListener(OnClick);
             var network = WKT.Instance.Network;
             network.OnHostStarted += Show;

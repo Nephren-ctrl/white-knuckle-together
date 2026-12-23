@@ -4,11 +4,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Shows the lobby settings in a grid only in the play modes they belong to, and re-sizes the grid so the others close up.
-    /// Sits on the grid, which is always active, because the game clones the lobby from a template and a hidden row's own
-    /// components would never wake in the clone. The rows are serialized, so the clone points at its own.
-    /// </summary>
     internal sealed class WKTLobbyModeVisibility : MonoBehaviour {
         [SerializeField] private List<GameObject> m_coopOnly = new();
 
@@ -36,7 +31,6 @@ namespace WhiteKnuckleTogether {
             wkt.Network.OnNetworkStopping -= Refresh;
         }
 
-        /// <summary>Shows the rows of the lobby's play mode now. Call once all rows are added.</summary>
         public void Refresh() {
             var mode = WKT.Instance.Network.LobbyPlayMode;
             if (!SetShown(m_coopOnly, mode == PlayModeId.Coop)) return;

@@ -2,24 +2,16 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Drives the local side of a multiplayer run in Game-Main. Only ever created while a multiplayer run is active, so
-    /// singleplayer never gets one. Moves the local player to their spawn slot once the world has loaded.
-    /// </summary>
     internal sealed class WKTRunController : MonoBehaviour {
-        /// <summary>How far below a candidate's feet there must be ground, so nobody spawns over a drop.</summary>
         private const float c_ground_probe_distance = 1f;
         private const float c_clearance_tolerance = 0.05f;
-        /// <summary>Items the player gets this soon after spawning are what they start with, not finds.</summary>
         private const float c_start_items_seconds = 2f;
         private static float s_spawnTime = -1f;
         private byte m_slot;
         private bool m_markedStartItems;
 
-        /// <summary>Whether the local player has been moved to their spawn slot (or the attempt finished).</summary>
         public bool HasSpawned { get; private set; }
 
-        /// <summary>Whether the local player spawned a little while ago, past the items they start with.</summary>
         public static bool HasLocalSpawned => s_spawnTime >= 0f && Time.time - s_spawnTime > c_start_items_seconds;
 
         [UsedImplicitly]
@@ -62,7 +54,6 @@ namespace WhiteKnuckleTogether {
             var spawnPosition = level.spawnPosition.position;
             var spawnRotation = level.spawnPosition.rotation;
             var player = ENT_Player.playerObject;
-            // The level was instantiated this frame or shortly before, so make sure queries see its colliders.
             Physics.SyncTransforms();
             var candidateCount = WKTSpawnLayout.GetCandidateCount(m_slot);
             for (var candidate = 0; candidate < candidateCount; candidate++) {
@@ -76,10 +67,6 @@ namespace WhiteKnuckleTogether {
             logger.LogWarning(string.Format("No free spot for slot {0}. Staying at the level's spawn point.", m_slot));
         }
 
-        /// <summary>
-        /// Whether the player's capsule fits at <paramref name="position"/> without overlapping geometry, stands on ground,
-        /// and can see the spawn point (so it is not on the far side of a wall).
-        /// </summary>
         private static bool IsValidSpot(ENT_Player player, Vector3 spawnPosition, Vector3 position) {
             var controller = player.cCon;
             var radius = controller.radius;

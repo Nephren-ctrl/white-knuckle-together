@@ -2,17 +2,11 @@ using System.Collections.Generic;
 using HarmonyLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Snapshots the local player's real progression from the game's loaded state.</summary>
     internal static class WKTProgressionProfileBuilder {
         internal const string ACHIEVEMENTS_FIELD = "achievements";
         private static readonly AccessTools.FieldRef<CL_AchievementManager, List<CL_AchievementManager.GameAchievement>>? s_achievementsRef =
             CreateAchievementsRef();
 
-        /// <summary>
-        /// Fills <paramref name="profile"/> (cleared first). Anything that cannot be read is left out, which locks it for
-        /// the session rather than revealing it. Must be called while no multiplayer run is overriding progression, since
-        /// that would snapshot the shared progression instead of the real one.
-        /// </summary>
         public static void BuildLocal(WKTProgressionProfile profile, WKTLogger logger) {
             profile.Clear();
             if (WKTProgressionLock.IsLocked || WKTSharedProgressionOverride.IsActive) {
@@ -62,7 +56,6 @@ namespace WhiteKnuckleTogether {
                 return AccessTools.FieldRefAccess<CL_AchievementManager, List<CL_AchievementManager.GameAchievement>>(ACHIEVEMENTS_FIELD);
             }
             catch {
-                // Achievement-gated content then stays locked for the session, which is safe.
                 return null;
             }
         }

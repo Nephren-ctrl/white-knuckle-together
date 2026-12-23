@@ -3,17 +3,10 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// One remote player's voice on this machine: their packets are reordered by a jitter buffer, decoded, resampled to the
-    /// speakers' rate and handed to a <see cref="WKTVoiceSource"/> in the world. Allocates nothing per frame.
-    /// </summary>
     internal sealed class WKTVoiceSpeaker : IDisposable {
-        /// <summary>How much decoded voice is kept ready for the audio thread, which takes it in bursts.</summary>
         private const float c_ready_seconds = 0.06f;
-        /// <summary>How long after their last packet a player still shows as speaking.</summary>
         private const float c_speaking_seconds = 0.25f;
         private const float c_occlusion_smoothing = 10f;
-        /// <summary>How fast the shown loudness falls back once the voice gets quieter, in dB per second.</summary>
         private const float c_level_fall_db = 60f;
         private readonly WKTVoiceJitterBuffer m_jitter = new();
         private readonly WKTVoiceDecoder m_decoder = new();
@@ -26,20 +19,14 @@ namespace WhiteKnuckleTogether {
         private float m_wallGain = 1f;
 
         public WKTVoiceSource Source { get; }
-        /// <summary>Walls between the listener and this speaker at the last check, for muffling.</summary>
         public int Walls { get; set; }
-        /// <summary>When the walls are checked next.</summary>
         public float NextOcclusionCheck { get; set; }
         public bool IsSpeaking => Time.unscaledTime - m_lastHeard < c_speaking_seconds;
-        /// <summary>Packets taken into the jitter buffer so far, for diagnostics.</summary>
         public int PacketsReceived { get; private set; }
-        /// <summary>Frames decoded from their own packet so far, for diagnostics.</summary>
         public int FramesDecoded { get; private set; }
-        /// <summary>Frames rebuilt or concealed because their packet was missing, for diagnostics.</summary>
         public int FramesConcealed { get; private set; }
         public int BufferedPackets => m_jitter.BufferedCount;
         public int DelayFrames => m_jitter.DelayFrames;
-        /// <summary>How loud the voice is now, in dBFS: the loudest frame lately, falling off smoothly.</summary>
         public float LevelDb { get; private set; } = WKTVoiceActivation.SILENCE_DB;
 
         public WKTVoiceSpeaker(string name) {
@@ -56,10 +43,6 @@ namespace WhiteKnuckleTogether {
             PacketsReceived++;
         }
 
-        /// <summary>
-        /// Decodes enough to keep the audio thread fed, and applies the volume (<paramref name="volume"/> up to
-        /// <see cref="WKTConfig.MAX_VOLUME"/>, on top of <see cref="WKTVoiceConsts.PLAYBACK_GAIN"/>) and muffling for this frame.
-        /// </summary>
         public void Update(float volume, bool spatial, float deltaTime) {
             var smoothing = 1f - Mathf.Exp(-c_occlusion_smoothing * deltaTime);
             var walls = spatial ? Walls : 0;

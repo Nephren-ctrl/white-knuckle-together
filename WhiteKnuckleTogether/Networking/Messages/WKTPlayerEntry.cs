@@ -1,7 +1,6 @@
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>The wire form of a player, used by the Welcome and PlayerJoined messages.</summary>
     public readonly struct WKTPlayerEntry {
         public const int SIZE = sizeof(byte) + sizeof(ulong) + sizeof(bool);
 

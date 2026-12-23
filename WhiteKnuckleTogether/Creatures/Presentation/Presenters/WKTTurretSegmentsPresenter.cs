@@ -2,14 +2,7 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A basic denizen that aims with turret segments (<c>DenizenMovementModule_Turret</c>, such as the Ravelin's swivelling
-    /// body): its movement module's Update turns them toward its target, which never runs on a puppet. The simulating
-    /// machine sends each segment's local rotation, which the puppet follows, so other players see where it faces and their
-    /// replayed hit checks start from the same place. Denizens without turret segments send nothing.
-    /// </summary>
     internal sealed class WKTTurretSegmentsPresenter : WKTPuppetPresenterBase {
-        /// <summary>The most segments sent; the game's turrets have one or two.</summary>
         public const int MAX_SEGMENTS = 8;
         private const float c_follow_rate = 15f;
         private readonly Transform?[] m_segments;

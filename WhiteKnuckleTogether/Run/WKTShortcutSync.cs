@@ -5,24 +5,9 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Opens or closes the campaign's shortcuts in a multiplayer run, as the host chose in the lobby (see
-    /// <see cref="WKTShortcuts"/>). An open shortcut needs no code, key or first-time step; a closed one cannot be opened at
-    /// all this run. Each shortcut's level is found as it is built:
-    /// <list type="bullet">
-    /// <item>Tangled Sink: the vent door is opened, or kept shut.</item>
-    /// <item>Rotten Duct: the prison door's lever is unlocked, or kept locked.</item>
-    /// <item>Hadal Diver: the pod computer's unlock is kept from playing when closed. Its flag check answers either way.</item>
-    /// <item>Expulsion Chute: its flag check answers from the host's choice.</item>
-    /// </list>
-    /// Every machine applies the same choice from the run start. In a synced co-op run the host's door state is the one
-    /// everyone sees. Lives next to <see cref="WKTRunController"/> and only exists during a multiplayer run.
-    /// </summary>
     internal sealed class WKTShortcutSync : MonoBehaviour {
         private static WKTShortcutSync? s_active;
-        /// <summary>Instance ids of the targets of closed shortcuts, which must not open.</summary>
         private readonly HashSet<int> m_blocked = new();
-        /// <summary>Open shortcuts' targets waiting for their level to wake, as the game sets them up in Start.</summary>
         private readonly List<PendingOpen> m_pending = new();
         private WKTSession m_session = null!;
         private Action<M_Level, ulong> m_onLevelKeyed = null!;
@@ -34,7 +19,6 @@ namespace WhiteKnuckleTogether {
             m_onLevelKeyed = OnLevelKeyed;
             WKTContentSeeding.LevelKeyed += m_onLevelKeyed;
             WKT.Instance.Logger.LogInfo($"Shortcuts open this run: {WKTLobbyData.FormatShortcutMask(m_session.OpenShortcutMask, new StringBuilder())}.");
-            // Levels keyed before this existed.
             var levels = new List<KeyValuePair<ulong, M_Level>>();
             WKTContentSeeding.GetLevels(levels);
             foreach (var pair in levels)
@@ -57,7 +41,6 @@ namespace WhiteKnuckleTogether {
                     continue;
                 }
                 if (!pending.Target.gameObject.activeInHierarchy) continue;
-                // Start runs on the first frame the target is awake, so it is set up from the frame after.
                 if (pending.AwakeFrame < 0) {
                     m_pending[i] = new PendingOpen(pending.Id, pending.Target, Time.frameCount);
                     continue;
@@ -68,16 +51,11 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// The answer to the game's check of a shortcut's flag, or null when <paramref name="flagName"/> is no shortcut's or
-        /// no multiplayer run is in progress, so the game answers as usual.
-        /// </summary>
         public static bool? GetFlagOverride(string? flagName) {
             if (s_active == null || !WKTShortcuts.TryGetByFlag(flagName, out var id)) return null;
             return s_active.m_session.IsShortcutOpen(id);
         }
 
-        /// <summary>Whether something may open or unlock <paramref name="target"/>. False only for a closed shortcut's.</summary>
         public static bool AllowOpen(Component target) => s_active == null || !s_active.m_blocked.Contains(target.GetInstanceID());
 
         private void OnLevelKeyed(M_Level level, ulong levelKey) {
@@ -91,7 +69,6 @@ namespace WhiteKnuckleTogether {
                     continue;
                 }
                 if (m_session.IsShortcutOpen(id)) {
-                    // Hadal Diver's own flag check plays the unlock once the level starts.
                     if (id != ShortcutId.HadalDiver)
                         m_pending.Add(new PendingOpen(id, target, -1));
                     WKT.Instance.Logger.LogInfo($"Shortcut {id} opens in {level.name}.");
@@ -115,7 +92,6 @@ namespace WhiteKnuckleTogether {
         private static void Open(ShortcutId id, Component target) {
             switch (target) {
                 case UT_Door door when !door.IsOpen():
-                    // Only the host's door moves in a synced co-op run. A client's follows the host's.
                     door.Open();
                     break;
                 case CL_HoldLever lever:
@@ -128,7 +104,6 @@ namespace WhiteKnuckleTogether {
         private readonly struct PendingOpen {
             public readonly ShortcutId Id;
             public readonly Component Target;
-            /// <summary>The frame the target was first seen awake, or -1 while its level sleeps.</summary>
             public readonly int AwakeFrame;
 
             public PendingOpen(ShortcutId id, Component target, int awakeFrame) {

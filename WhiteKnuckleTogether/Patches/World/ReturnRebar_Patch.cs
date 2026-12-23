@@ -2,10 +2,6 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A shared return rebar's recall prompt and return only run where the rebar is the local player's to recall or flies to
-    /// them. Copies flying to someone else steer toward that player instead.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile_ReturnRebar), "ReturnUpdate")]
     internal sealed class ReturnRebarUpdate_Patch {
         [UsedImplicitly]
@@ -16,10 +12,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A living thrower recalling their own rebar recalls it for everyone. Recalling a dead or absent player's rebar asks the
-    /// host first, and nothing else starts a shared rebar's return outside the machine deciding it.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile_ReturnRebar), "StartReturn")]
     internal sealed class ReturnRebarStartReturn_Patch {
         [UsedImplicitly]
@@ -36,7 +28,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>A shared return rebar sticking in a wall on the machine deciding it sticks there for everyone.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile_ReturnRebar), "CreateHitEffect")]
     internal sealed class ReturnRebarStuck_Patch {
         [UsedImplicitly]

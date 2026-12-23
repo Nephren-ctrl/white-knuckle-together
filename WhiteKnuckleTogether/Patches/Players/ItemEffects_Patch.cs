@@ -6,12 +6,10 @@ using UnityEngine;
 using AudioSet = UT_AudioClipHandler.AudioSet;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Records the effects the local player's items play while their own code runs (see <see cref="WKTItemEffects"/>).</summary>
     [HarmonyPatch]
     internal sealed class HandItemEffectScope_Patch {
         private const BindingFlags c_declared = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
-        /// <summary>Every method a hand item type declares with a body, and the coroutines and closures nested in it.</summary>
         public static List<MethodBase> GetTargets() {
             var targets = new List<MethodBase>();
             foreach (var type in WKTGameTypes.All) {
@@ -49,10 +47,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A hand item's clip handler playing a sound (often from an animation event) records it too: through <c>AudioManager</c>
-    /// inside the scope, or on its own audio source, read after it played.
-    /// </summary>
     [HarmonyPatch]
     internal sealed class HandItemClipScope_Patch {
         private static readonly AccessTools.FieldRef<AudioSet, UT_AudioClipHandler?> s_handler = AccessTools.FieldRefAccess<AudioSet, UT_AudioClipHandler?>("handler");
@@ -67,10 +61,6 @@ namespace WhiteKnuckleTogether {
             yield return AccessTools.Method(typeof(AudioSet), nameof(AudioSet.PlayAtPoint));
         }
 
-        /// <summary>
-        /// 1 while a hand item's sound is recorded. Below zero while another clip handler (an enemy, the world) plays inside
-        /// an item's code: its sounds are shared their own way, so recording stops, and the negated depth is restored after.
-        /// </summary>
         [UsedImplicitly]
         private static void Prefix(AudioSet __instance, out int __state) {
             __state = 0;
@@ -109,7 +99,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Sounds an item plays through <c>AudioManager</c> while recording.</summary>
     [HarmonyPatch]
     internal sealed class ItemSound_Patch {
         [UsedImplicitly]
@@ -135,7 +124,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Particles an item plays while recording.</summary>
     [HarmonyPatch]
     internal sealed class ItemParticle_Patch {
         [UsedImplicitly]
@@ -152,7 +140,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Tracers an item plays while recording, such as a gun's shot.</summary>
     [HarmonyPatch(typeof(FXManager), nameof(FXManager.PlayTracer))]
     internal sealed class ItemTracer_Patch {
         [UsedImplicitly]

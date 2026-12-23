@@ -4,12 +4,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The Face's body: its segments follow the head's path, which the game records and animates in the Face's own ticks
-    /// (<c>UpdateSegments</c>, <c>AnimateSegments</c>). Those run on the puppet too, at the simulating machine's speed. The
-    /// head's damage glow follows the damage it has taken since it last retreated, and its fuse sound and residue particles
-    /// follow the residue near its head.
-    /// </summary>
     internal sealed class WKTFacePresenter : WKTPuppetPresenterBase {
         private static readonly Action<DEN_Face> s_animateSegments = AccessTools.MethodDelegate<Action<DEN_Face>>(AccessTools.Method(typeof(DEN_Face), "AnimateSegments"));
         private static readonly Action<DEN_Face> s_updateSegments = AccessTools.MethodDelegate<Action<DEN_Face>>(AccessTools.Method(typeof(DEN_Face), "UpdateSegments"));
@@ -42,16 +36,11 @@ namespace WhiteKnuckleTogether {
                 m_face.movementModule.velocityMult = m_velocityMult;
             s_animateSegments(m_face);
             ShowResidue(deltaTime);
-            // DEN_Face.Update's glow.
             if (m_face.faceMesh == null) return;
             var pulse = Color.Lerp(Color.black, Color.red, Mathf.Sin(Time.time * m_damage * 6f) * 0.5f + 0.5f);
             m_face.faceMesh.material.SetColor(s_emissionColor, Color.Lerp(Color.white, pulse, m_damage * 2f));
         }
 
-        /// <summary>
-        /// <c>DEN_Face.TargetCollisionCheck</c>'s residue: near residue in the level, its fuse sound swells and the residue
-        /// particles stream from the head. It only depends on where the head is, so the puppet judges it from its own pose.
-        /// </summary>
         private void ShowResidue(float deltaTime) {
             var face = m_face;
             var near = Physics.CheckSphere(face.transform.position, face.residueRadius, face.residueMask);

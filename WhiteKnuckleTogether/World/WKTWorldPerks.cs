@@ -7,28 +7,12 @@ using UnityEngine;
 using Random = UnityEngine.Random;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Host only, in a shared world: the perks of other players that act on the world act on it for everyone, as the
-    /// host's own already do.
-    /// <list type="bullet">
-    /// <item>The shared goo goes as fast or as slow as everyone's mass buffs make it (Mass Damper, Employee Retention and
-    /// Motivator, Paranoia, and the same buffs from items or events), and their mass controller perks. A perk limiting how
-    /// far the goo falls behind its player holds it close below whoever has it. shortcut: that limit is only read from
-    /// perks, not from items or events; report it with the mass buffs if one of those ever gives it.</item>
-    /// <item>Item spawners (Friends Upstairs' briefcases) and hunters (Binding: Hunted) spawn by each player who has them,
-    /// on the host, so everyone sees them. Clients never run their own copies.</item>
-    /// </list>
-    /// Spawn tables that count a perk count any player's (see <c>PerkChecker_Patch</c>).
-    /// </summary>
     internal sealed class WKTWorldPerks : MonoBehaviour {
-        /// <summary>The session flag Binding: Hunted's perk sets, which ties the goo to its player.</summary>
         private const string c_hunt_flag = "masshuntplayer";
-        /// <summary>How long a failed spawn waits before trying again, as the game's own spawner does.</summary>
         private const float c_retry_seconds = 2f;
         private const int c_spawn_steps = 3;
         private const float c_drop_distance = 20f;
         private const float c_locator_search_height = 25f;
-        /// <summary>Internal to the game: the Face slows or speeds along with the mass.</summary>
         private static readonly Action<float>? s_setFaceSpeed =
             AccessTools.MethodDelegate<Action<float>>(AccessTools.Method(typeof(DEN_Face), "SetGlobalUpdateSpeedMultiplier"));
         private readonly Dictionary<(byte, string, int), float> m_spawnTimers = new();
@@ -64,7 +48,6 @@ namespace WhiteKnuckleTogether {
             foreach (var playerId in WKTPlayerPerks.Players) {
                 var perks = WKTPlayerPerks.Get(playerId);
                 if (perks == null || WKTPlayerDeaths.IsDead(playerId) || !WKTPlayerPositions.TryGetRemotePosition(playerId, out var position)) continue;
-                // The buffs the player's machine reports count whatever gave them; until it does, their perks' are summed here.
                 var reported = WKTPlayerPerks.TryGetMassBuffs(playerId, out var mass);
                 if (reported) {
                     otherSpeed += mass.x;
@@ -93,11 +76,6 @@ namespace WhiteKnuckleTogether {
 
         private static bool HasFlag(Perk perk, string flag) => perk.flags != null && perk.flags.Contains(flag);
 
-        /// <summary>
-        /// Binding: Hunted's leash, or a mass distance limit, for another player who has it (the game's
-        /// <c>DEN_DeathFloor.Update</c> only follows the local player): the goo never stays more than <paramref name="leash"/>
-        /// below them. The shared goo carries it to everyone.
-        /// </summary>
         private static void ApplyLeash(Vector3 target, float leash) {
             var goo = DEN_DeathFloor.instance;
             if (goo == null) return;
@@ -106,7 +84,6 @@ namespace WhiteKnuckleTogether {
                 gooTransform.position = target - Vector3.up * leash;
         }
 
-        /// <summary>One buff of a perk, scaled by its stacks as the game scales them.</summary>
         private static float GetPerkBuff(Perk perk, int stack, string id) {
             if (!perk.useBuff) return 0f;
             var sum = 0f;
@@ -125,7 +102,6 @@ namespace WhiteKnuckleTogether {
             return sum;
         }
 
-        /// <summary>Sums a perk's mass buffs, scaled by its stacks as the game scales them.</summary>
         private static void AddMassBuffs(Perk perk, int stack, ref float speed, ref float resist, ref float slow) {
             if (!perk.useBuff) return;
             if (perk.buff?.buffs != null) {
@@ -152,7 +128,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The game's <c>Perk.GetStackEvaluationMultiplier</c>, for a stack count instead of a live perk.</summary>
         private static float GetStackMultiplier(Perk perk, int stack) {
             var multiplier = 1f;
             if (stack <= 1 || perk.multiplierCurve == null || perk.stackMax <= 0) return multiplier;
@@ -161,7 +136,6 @@ namespace WhiteKnuckleTogether {
             return multiplier;
         }
 
-        /// <summary>The perk's modules that act on the world, run for the player who has it.</summary>
         private void RunModules(Perk perk, byte playerId, Vector3 position, ref float controller) {
             if (perk.modules == null) return;
             for (var i = 0; i < perk.modules.Count; i++) {
@@ -198,10 +172,8 @@ namespace WhiteKnuckleTogether {
 
         #region Spawners
 
-        /// <summary>The game's <c>PerkModule_ObjectSpawner</c>, by another player.</summary>
         private void RunSpawner(PerkModule_ObjectSpawner spawner, (byte, string, int) key, Vector3 position) {
             if (spawner.asset == null) return;
-            // Waits a full interval before the first spawn, like a newly picked perk counts down on its owner's machine.
             if (!m_spawnTimers.TryGetValue(key, out var timer))
                 timer = spawner.spawnFrequency;
             timer -= Time.deltaTime;
@@ -247,7 +219,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The game's <c>PerkModule_Hunted</c>, by another player: a hunter that comes back whenever it dies.</summary>
         private void RunHunter(PerkModule_Hunted hunted, (byte, string, int) key, Vector3 position) {
             if (hunted.huntEntity == null) return;
             if (m_hunters.TryGetValue(key, out var hunter) && hunter != null && !hunter.IsDead()) return;

@@ -24,7 +24,6 @@ namespace WhiteKnuckleTogether {
             m_current = GetMinimum();
         }
 
-        /// <summary>Starts over, handing out ids after <paramref name="highestUsed"/>, such as when taking over ids someone else gave out.</summary>
         public void ResetAfter(T highestUsed) {
             m_pool.Clear();
             m_current = highestUsed;

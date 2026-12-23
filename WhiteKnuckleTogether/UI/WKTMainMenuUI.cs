@@ -16,12 +16,10 @@ using Object = UnityEngine.Object;
 namespace WhiteKnuckleTogether {
     public sealed class WKTMainMenuUI : MonoBehaviour {
         private const string c_multiplayer_campaign_panel = "multiplayer-campaign";
-        /// <summary>The game's competitive <c>GamemodeSetting.id</c> (<c>M_Gamemode.IsCompetitive</c>).</summary>
         private const string c_competitive_setting = "competitive";
         private const string c_screens = "Screens";
         private const string c_main_menu_canvas = "Canvas - Main Menu";
         private const string c_play_game_button = "Main Menu/Main Menu Buttons/Play Game";
-        /// <summary>The seed field of the main menu's seed popup, the template for the mod's text fields.</summary>
         private const string c_seed_input = "Main Menu/Seed-Popup/Seed Input";
         private const string c_play_screen = "Canvas - Screen - Play";
         private const string c_play_pane = c_play_screen + "/Play Menu/Play Pane";
@@ -35,19 +33,13 @@ namespace WhiteKnuckleTogether {
         private const string c_panel_info_screen = "Pages/Gamemode_Info_Screen";
         private const string c_panel_new_game_tabs = "Pages/Gamemode_NewGame_Screen/Tab Selection Hor";
         private const string c_lobby_player_fab = "LobbyPlayerFab";
-        // Keeps the lobby content below the gamemode title, which sits at the top of the Mode Page.
         private const float c_board_top_inset = 120f;
         private const float c_board_side_margin = 50f;
-        /// <summary>The settings section's narrowest width; it takes whatever the player list leaves on the lobby board.</summary>
         private const float c_settings_width = 600f;
-        /// <summary>Room for the avatar, the name, the host's KICK and BAN buttons, the voice controls and the tag (see <see cref="WKTLobbyPlayer"/>).</summary>
         private const float c_player_list_width = 700f;
-        /// <summary>The least room between the settings and the player list.</summary>
         private const float c_board_gap = 60f;
         private const float c_section_padding = 16f;
-        /// <summary>Lobby modifier toggles sit in this many columns, so the settings fit above the lobby's buttons.</summary>
         private const int c_modifier_columns = 3;
-        /// <summary>Lobby dropdowns sit side by side in this many columns, so the settings fit above the lobby's buttons.</summary>
         private const int c_dropdown_columns = 4;
         private const float c_fallback_toggle_height = 30f;
         private const float c_popup_width = 420f;
@@ -56,7 +48,6 @@ namespace WhiteKnuckleTogether {
         private const float c_section_header_height = 50f;
         private const float c_fallback_row_height = 62f;
         private const float c_fallback_header_font_size = 32f;
-        /// <summary>Where the Join tab sits in the Play pane (1280 by 550): below the tab buttons, above Close, clear of the facility badge.</summary>
         private const float c_join_tab_top_inset = 85f;
         private const float c_join_tab_bottom_inset = 85f;
         private const float c_join_tab_side_inset = 100f;
@@ -78,7 +69,6 @@ namespace WhiteKnuckleTogether {
         private GameObject? m_multiplayerTabObjects;
         private GameObject? m_multiplayerLobbyVisibility;
         private GameObject? m_multiplayerLobbyName;
-        /// <summary>The Host tab's gamemodes. The host options only show while it is the open tab.</summary>
         private GameObject? m_hostTabObject;
         private GameObject? m_buttonFab;
         private GameObject? m_dropdownFab;
@@ -107,15 +97,11 @@ namespace WhiteKnuckleTogether {
                 SwitchOff();
                 return;
             }
-            // Each stage is isolated so a game update breaking one part of the UI cannot take down the others or
-            // the vanilla main menu.
             RunStage("initialize multiplayer gamemodes", InitializeGamemodes);
             RunStage("inject multiplayer UI", InjectMultiplayerUI);
-            // Dumped last so the generated templates are included.
             DumpHierarchyIfEnabled();
             WKT.Instance.Logger.LogInfo("Finished initializing main menu UI.");
             RunStage("restore the active session", RestoreActiveSession);
-            // A session that ended mid-run is explained once the menu it returned to is up.
             ShowSessionEndReason();
         }
 
@@ -141,7 +127,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        // Runs before the menu is changed, so only the mod's own objects need removing.
         private void SwitchOff() {
             if (m_templateRoot != null)
                 Destroy(m_templateRoot.gameObject);
@@ -185,8 +170,6 @@ namespace WhiteKnuckleTogether {
         private bool TryInitializeScreens() {
             m_screens = GameObject.Find(c_screens);
             if (m_screens == null) return false;
-            // Templates live under an inactive root so cloning them never runs Awake / OnEnable. Game components
-            // like UI_GamemodeOptionsText throw when enabled outside of the game's own setup flow.
             var templateRoot = new GameObject("WKT Templates", typeof(RectTransform));
             templateRoot.SetActive(false);
             m_templateRoot = templateRoot.transform;
@@ -194,9 +177,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>
-        /// Clones <paramref name="source"/> into the inactive template root and strips game setting binders.
-        /// </summary>
         private GameObject CreateTemplate(GameObject source, string templateName) {
             var template = Instantiate(source, m_templateRoot, false);
             template.name = templateName;
@@ -204,10 +184,6 @@ namespace WhiteKnuckleTogether {
             return template;
         }
 
-        /// <summary>
-        /// Clones a template while still inert so it can be configured before its components wake up. Call
-        /// <see cref="Attach"/> afterwards.
-        /// </summary>
         private GameObject? Spawn(GameObject? template, string templateName) {
             if (template != null) return Instantiate(template, m_templateRoot, false);
             WKT.Instance.Logger.LogError($"Failed to create {templateName}. Template is unavailable.");
@@ -263,7 +239,6 @@ namespace WhiteKnuckleTogether {
                     m_playTabs = tabs.gameObject;
                 if (WKTUIPath.TryFind(playPane, "Tab Objects", out var tabObjects))
                     m_playTabObjects = tabObjects.gameObject;
-                // The game builds its tabs from these in UI_PlayPane.Start, which may not have run yet.
                 if (playPane.TryGetComponent<UI_PlayPane>(out var assets) && assets.tabButtonAsset != null && assets.scrollTabContentTemplate != null &&
                     assets.sectionBreakAsset != null) {
                     m_playPaneAssets = assets;
@@ -289,7 +264,6 @@ namespace WhiteKnuckleTogether {
                 InitializeToggleTemplate(settingsMenu);
                 InitializeSliderTemplate(settingsMenu);
             }
-            // The mod's text fields sit beside dropdowns, so they look like them.
             if (m_inputFab != null && m_dropdownFab != null)
                 MatchDropdownStyle(m_inputFab.GetComponent<TMP_InputField>(), m_dropdownFab.GetComponentInChildren<TMP_Dropdown>(true));
         }
@@ -297,7 +271,6 @@ namespace WhiteKnuckleTogether {
         private void InitializeButtonTemplate(Transform logbook) {
             if (!WKTUIPath.TryFind<Button>(logbook, "Tab Selection Hor/Stats", out var source, true)) return;
             m_buttonFab = CreateTemplate(source.gameObject, "ButtonFab");
-            // Replacing the event also drops persistent (inspector assigned) listeners, which RemoveAllListeners keeps.
             m_buttonFab.GetComponent<Button>().onClick = new Button.ButtonClickedEvent();
         }
 
@@ -305,7 +278,6 @@ namespace WhiteKnuckleTogether {
             if (!WKTUIPath.TryFind<TMP_InputField>(mainMenuCanvas, c_seed_input, out var source, true)) return;
             m_inputFab = CreateTemplate(source.gameObject, "InputFab");
             var input = m_inputFab.GetComponent<TMP_InputField>();
-            // The seed field's own listeners (and its digits only rule) belong to the seed popup.
             input.onValueChanged = new TMP_InputField.OnChangeEvent();
             input.onEndEdit = new TMP_InputField.SubmitEvent();
             input.onSubmit = new TMP_InputField.SubmitEvent();
@@ -317,7 +289,6 @@ namespace WhiteKnuckleTogether {
         }
 
         private void InitializeDropdownTemplate(Transform settingsMenu) {
-            // The resolution dropdown is the only Settings_Resolution, which is more stable than its path.
             var resolution = settingsMenu.GetComponentInChildren<Settings_Resolution>(true);
             Transform source;
             if (resolution != null)
@@ -396,10 +367,6 @@ namespace WhiteKnuckleTogether {
             return layout;
         }
 
-        /// <summary>
-        /// Hides the vanilla board widgets (stats, leaderboard controls) while keeping anything that shows the
-        /// gamemode title.
-        /// </summary>
         private static void HideVanillaBoardChildren(Transform board) {
             for (var i = 0; i < board.childCount; i++) {
                 var child = board.GetChild(i);
@@ -408,10 +375,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Removes the vanilla leaderboard without breaking the game, which calls Refresh on it unconditionally and
-        /// lets Refresh toggle its own active state. Parenting it under an inactive holder keeps it hidden regardless.
-        /// </summary>
         private void HideLeaderboard(UI_GamemodeScreen_Panel panel) {
             var leaderboard = panel.leaderboard;
             if (leaderboard == null) {
@@ -421,7 +384,6 @@ namespace WhiteKnuckleTogether {
             leaderboard.refreshOnEnable = false;
             leaderboard.gameObject.AddComponent<WKTDisabledLeaderboard>();
             m_sectionHeaderStyle = leaderboard.title;
-            // The leaderboard image only acts as a mask when its graphic is hidden, so it is no visible style source.
             var mask = leaderboard.GetComponent<Mask>();
             if (mask == null || mask.showMaskGraphic)
                 m_sectionBackgroundStyle = leaderboard.GetComponent<Image>();
@@ -438,9 +400,7 @@ namespace WhiteKnuckleTogether {
                 var positionText = score.positionText;
                 var scoreText = score.scoreText;
                 var profile = score.profile;
-                // The row opens leaderboard entry details when clicked, which is meaningless for a lobby player.
                 DestroyImmediate(score);
-                // Iron Knuckle / Hard Mode run badges.
                 WKTUIPath.DestroyIfFound(m_lobbyPlayerFab.transform, "BubbleDetails");
                 m_lobbyPlayerFab.GetComponentsInChildren(true, s_componentCache);
                 foreach (var component in s_componentCache) {
@@ -512,15 +472,9 @@ namespace WhiteKnuckleTogether {
             return header;
         }
 
-        /// <summary>
-        /// Creates a boxed lobby section in <paramref name="board"/>'s row that grows with its content: at least
-        /// <paramref name="width"/> wide, and wider if <paramref name="flexible"/>. Returns the container that section entries
-        /// go into.
-        /// </summary>
         private RectTransform CreateLobbySection(string objectName, string title, RectTransform board, float width, bool flexible,
             out TMP_Text header) {
             var section = WKTUIBuild.CreateRect(objectName, board);
-            // Grows downwards as its content fills in, so both sections keep their tops level.
             section.pivot = new Vector2(0.5f, 1f);
             var element = section.gameObject.AddComponent<LayoutElement>();
             element.minWidth = width;
@@ -540,7 +494,6 @@ namespace WhiteKnuckleTogether {
             AddVerticalLayout(section.gameObject, true, c_section_spacing).padding = new RectOffset(padding, padding, padding, padding);
             section.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             header = CreateSectionHeader(title, section);
-            // Entries keep their own heights, so the content container sums them instead of resizing them.
             var content = WKTUIBuild.CreateRect("Content", section);
             AddVerticalLayout(content.gameObject, false, c_section_spacing);
             return content;
@@ -551,8 +504,6 @@ namespace WhiteKnuckleTogether {
                 WKT.Instance.Logger.LogError("Failed to create multiplayer campaign panel. Original panel is null.");
                 return null;
             }
-            // The game instantiates and enables this template itself in UI_GamemodeScreen.Initialize, so it must keep
-            // the original's active state and only stay inert through the template root.
             var cloneObj = CreateTemplate(originalPanel.gameObject, "Gamemode_Panel_Multiplayer_Campaign");
             var panel = cloneObj.GetComponent<UI_GamemodeScreen_Panel>();
             panel.openEvent = new UnityEvent();
@@ -560,11 +511,9 @@ namespace WhiteKnuckleTogether {
             panel.hasSaveObjects.Clear();
             panel.noSaveObjects.Clear();
             panel.id = c_multiplayer_campaign_panel;
-            // The cleared open event is what set the pickers up for the vanilla panel.
             foreach (var picker in cloneObj.GetComponentsInChildren<UI_TrinketPicker>(true))
                 picker.gameObject.AddComponent<WKTLobbyTrinketPicker>();
             var panelTrs = cloneObj.transform;
-            // Prefer the known path, then the panel's own serialized reference, then a name search.
             var infoScreen = panelTrs.Find(c_panel_info_screen);
             if (infoScreen == null && panel.gamemodeInfoPanel != null)
                 infoScreen = panel.gamemodeInfoPanel.transform;
@@ -584,7 +533,6 @@ namespace WhiteKnuckleTogether {
                 child.gameObject.SetActive(child.name is "Play" or "Back");
                 if (child.name is not "Back") continue;
                 child.gameObject.AddComponent<WKTStopNetworkOnClick>();
-                // Escape opens the settings in the lobby instead of leaving it.
                 if (child.TryGetComponent<UI_CloseButtonOnBack>(out var closeOnBack))
                     DestroyImmediate(closeOnBack);
                 child.gameObject.AddComponent<WKTLobbyEscapeOpensSettings>();
@@ -595,7 +543,6 @@ namespace WhiteKnuckleTogether {
             StretchToParent(modePage);
             StretchToParent(board);
             board.offsetMax = new Vector2(0f, -c_board_top_inset);
-            // The sections share one row, so they can never overlap whatever the board's width.
             var row = board.GetComponent<HorizontalLayoutGroup>();
             if (row == null)
                 row = board.gameObject.AddComponent<HorizontalLayoutGroup>();
@@ -607,27 +554,22 @@ namespace WhiteKnuckleTogether {
             row.childScaleHeight = false;
             row.childControlWidth = true;
             row.childForceExpandWidth = false;
-            // Each section sizes its own height to its content.
             row.childControlHeight = false;
             row.childForceExpandHeight = false;
-            // Settings
             var settingsContent = CreateLobbySection("Lobby Settings", "Settings", board, c_settings_width, true, out _);
             settingsContent.GetComponent<VerticalLayoutGroup>().childControlWidth = false;
             var shortcutsPopup = CreateShortcutPopup(modePage);
             CreateLobbySettingsElements(settingsContent, shortcutsPopup);
-            // Player list
             var playersContent = CreateLobbySection("Player List", "Players", board, c_player_list_width, false, out var playersHeader);
             playersContent.parent.gameObject.AddComponent<WKTLobbyPlayerList>().SetupReferences(playersHeader, playersContent);
             return panel;
         }
 
-        /// <summary>The first screen's Play goes to the trinket screen, whose Play readies the player (see <see cref="WKTLobbyReadyFlow"/>).</summary>
         private static void AddReadyFlow(UI_GamemodeScreen_Panel panel, Transform panelTrs, Transform infoTabs) {
             WKTUIPath.TryFind<Button>(infoTabs, "Play", out var escape);
             Button? ready = null;
             Button? back = null;
             TMP_Text? readyText = null;
-            // No search by name: the first screen's tabs have the same name.
             if (WKTUIPath.TryFind(panelTrs, c_panel_new_game_tabs, out var newGameTabs)) {
                 if (WKTUIPath.TryFind<Button>(newGameTabs, "Play", out var play)) {
                     ready = play;
@@ -641,18 +583,14 @@ namespace WhiteKnuckleTogether {
 
         private void CreateLobbySettingsElements(RectTransform lobbySettingRect, WKTLobbyPopup shortcutsPopup) {
             var buttons = CreateButtonRow(lobbySettingRect);
-            // Invite friends: the only way into an invite-only lobby, and works for every visibility.
             var inviteButton = CreateButton("Invite Friends", buttons);
             if (inviteButton != null)
                 inviteButton.gameObject.AddComponent<WKTOpenInviteOverlayOnClick>();
-            // The shortcut list opens in its own window, as the settings have no room for it. Redacted until the lobby says
-            // which shortcuts every player has unlocked.
             var shortcutsButton = CreateButton(WKTShortcuts.REDACTED, buttons);
             if (shortcutsButton != null) {
                 AddPopupButton(shortcutsButton, shortcutsPopup, true);
                 shortcutsButton.gameObject.AddComponent<WKTLobbyShortcutsButton>();
             }
-            // A join code lobby's code, to share. Only shown in those lobbies.
             var joinCodeButton = CreateButton(WKTLobbyJoinCodeButton.LABEL, buttons);
             if (joinCodeButton != null)
                 joinCodeButton.gameObject.AddComponent<WKTLobbyJoinCodeButton>();
@@ -675,7 +613,6 @@ namespace WhiteKnuckleTogether {
             var orbRadius = CreateDropdown("Orb Radius", dropdowns, WKTLobbyOrbRadiusDropdown.OptionNames);
             if (orbRadius != null) {
                 orbRadius.SetValueWithoutNotify((int)WKT.Instance.Settings.LocalOrbRadiusId);
-                // Shown in every mode: a race's orb, or co-op's with Keep Players Together.
                 orbRadius.gameObject.AddComponent<WKTLobbyOrbRadiusDropdown>();
             }
             FitDropdownsToCells(dropdowns);
@@ -718,14 +655,12 @@ namespace WhiteKnuckleTogether {
             SizeGrid(modifiers);
         }
 
-        /// <summary>Makes <paramref name="button"/> show or hide <paramref name="popup"/>, in a way the game's clone of the panel keeps.</summary>
         private static void AddPopupButton(Button button, WKTLobbyPopup popup, bool opens) {
             var popupButton = button.gameObject.AddComponent<WKTLobbyPopupButton>();
             popupButton.popup = popup;
             popupButton.opens = opens;
         }
 
-        /// <summary>A row of buttons side by side, each at its own size, as tall as the button template.</summary>
         private RectTransform CreateButtonRow(Transform parent) {
             var rect = WKTUIBuild.CreateRect("Buttons", parent);
             rect.pivot = new Vector2(0f, 1f);
@@ -741,10 +676,6 @@ namespace WhiteKnuckleTogether {
             return rect;
         }
 
-        /// <summary>
-        /// The window listing the campaign's shortcuts, one per line, hidden until opened. A backdrop over
-        /// <paramref name="page"/> keeps the lobby behind it from being clicked, and closes the window when clicked.
-        /// </summary>
         private WKTLobbyPopup CreateShortcutPopup(RectTransform page) {
             var backdrop = WKTUIBuild.CreateRect("Shortcuts Popup", page);
             StretchToParent(backdrop);
@@ -764,7 +695,6 @@ namespace WhiteKnuckleTogether {
                 background.type = m_sectionBackgroundStyle.type;
                 background.pixelsPerUnitMultiplier = m_sectionBackgroundStyle.pixelsPerUnitMultiplier;
             }
-            // Opaque, so the lobby behind never shows through the list.
             background.color = new Color(0.05f, 0.05f, 0.05f, 1f);
             const int padding = (int)c_section_padding;
             AddVerticalLayout(window.gameObject, true, c_section_spacing).padding = new RectOffset(padding, padding, padding, padding);
@@ -789,7 +719,6 @@ namespace WhiteKnuckleTogether {
             return popup;
         }
 
-        /// <summary>The dropdown template is as wide as a full settings row; in a grid each box spans its own cell instead.</summary>
         private static void FitDropdownsToCells(RectTransform grid) {
             for (var i = 0; i < grid.childCount; i++) {
                 var dropdown = grid.GetChild(i).GetComponentInChildren<TMP_Dropdown>(true);
@@ -802,11 +731,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// A block that lays lobby settings out in <paramref name="columns"/> columns, each cell as tall as
-        /// <paramref name="template"/>, widened to fill the settings section (<see cref="WKTLobbyGridFit"/>). Size it with
-        /// <see cref="SizeGrid"/>.
-        /// </summary>
         private static RectTransform CreateGrid(string name, Transform parent, int columns, GameObject? template, float fallbackHeight) {
             var rect = WKTUIBuild.CreateRect(name, parent);
             var grid = rect.gameObject.AddComponent<GridLayoutGroup>();
@@ -817,17 +741,11 @@ namespace WhiteKnuckleTogether {
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = columns;
             grid.childAlignment = TextAnchor.UpperLeft;
-            // Grows right and down from its top-left corner, so a late resize can never shift it out of place.
             rect.pivot = new Vector2(0f, 1f);
             rect.gameObject.AddComponent<WKTLobbyGridFit>();
             return rect;
         }
 
-        /// <summary>
-        /// Sizes the grid to its shown entries. Call once they are all added, and again when entries are shown or hidden. The
-        /// parent layout only reads child sizes and places them before a ContentSizeFitter on the child would run, so the size
-        /// has to be known up front.
-        /// </summary>
         public static void SizeGrid(RectTransform rect) {
             var grid = rect.GetComponent<GridLayoutGroup>();
             var columns = grid.constraintCount;
@@ -844,10 +762,8 @@ namespace WhiteKnuckleTogether {
             var toggle = CreateToggle(text, parent);
             if (toggle == null) return null;
             toggle.gameObject.AddComponent<WKTToggleBinder>();
-            // Each grid column has room for the whole name on one line.
             toggle.GetComponentInChildren<TMP_Text>(true).textWrappingMode = TextWrappingModes.NoWrap;
             var modifierToggle = toggle.gameObject.AddComponent<WKTLobbyModifierToggle>();
-            // Start from the remembered play mode's default, so the toggle matches the mode shown before anything is picked.
             var modeDefault = WKTPlayModeDefaults.GetDefault(WKT.Instance.Settings.LocalPlayModeId, modifierId, out var hasModeDefault);
             modifierToggle.Configure(modifierId, hasModeDefault ? modeDefault : isOnByDefault);
             return modifierToggle;
@@ -862,7 +778,6 @@ namespace WhiteKnuckleTogether {
             gamemode.allowAchievements = false;
             gamemode.allowCheats = false;
             gamemode.allowCompetitive = false;
-            // Competitive runs are not a thing in multiplayer: the setting is not offered at all.
             gamemode.gamemodeSettings = gamemode.gamemodeSettings.FindAll(setting => setting != null && setting.id != c_competitive_setting);
             gamemode.allowCheatedScores = false;
             gamemode.allowLeaderboardScoring = false;
@@ -871,7 +786,6 @@ namespace WhiteKnuckleTogether {
             gamemode.scoreLeaderboardIronKnuckle = false;
             gamemode.scoreLeaderboardScore = false;
             gamemode.scoreLeaderboardTime = false;
-            // No categories makes Leaderboard_Panel.Refresh bail out before querying Steam.
             gamemode.leaderboardCategories = 0;
             gamemode.showBankAmount = false;
             gamemode.gamemodeName = "Multiplayer Campaign";
@@ -924,14 +838,12 @@ namespace WhiteKnuckleTogether {
                 return;
             }
             var playPane = m_playPane.transform;
-            // Tabs. The clone keeps the shoulder button hints; tab buttons the game already built are its own.
             m_multiplayerTabs = Instantiate(m_playTabs, playPane);
             m_multiplayerTabs.name = "Multiplayer Tabs";
             if (!WKTUIPath.TryFind(m_multiplayerTabs.transform, c_tab_buttons, out var buttonRoot, true)) return;
             DestroyChildrenWith<Button>(buttonRoot);
             var hostTab = CreateTabButton(buttonRoot, "Host", out var hostTabText);
             var joinTab = CreateTabButton(buttonRoot, "Join", out var joinTabText);
-            // Tab Objects
             m_multiplayerTabObjects = Instantiate(m_playTabObjects, playPane);
             m_multiplayerTabObjects.name = "Multiplayer Tab Objects";
             var mtoRoot = m_multiplayerTabObjects.transform;
@@ -942,7 +854,6 @@ namespace WhiteKnuckleTogether {
             CreateLobbyVisibilityDropdown(playPane);
             CreateLobbyNameInput(playPane);
             m_hostTabObject = hostTabObject.gameObject;
-            // Set up components
             var tabGroup = m_multiplayerTabs.GetComponent<UI_TabGroup>();
             tabGroup.tabs.Clear();
             tabGroup.tabs.Add(new UI_TabGroup.Tab {
@@ -988,7 +899,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>A tab button as the game's UI_PlayPane makes them, placed before the right shoulder button hint.</summary>
         private Button CreateTabButton(Transform buttonRoot, string label, out TMP_Text? text) {
             var obj = Instantiate(m_playPaneAssets!.tabButtonAsset, buttonRoot);
             obj.name = $"Multiplayer Tab Button - {label}";
@@ -1001,10 +911,6 @@ namespace WhiteKnuckleTogether {
             return obj.GetComponentInChildren<Button>(true);
         }
 
-        /// <summary>
-        /// The campaign's card and section header as UI_PlayPane lays them out, showing the campaign as UI_Gamemode_Button
-        /// would. The button component itself is removed: it opens the singleplayer gamemode screen.
-        /// </summary>
         private Button CreateCampaignCard(Transform contentRoot, UI_GamemodeTab.GamemodeLayoutGroup group, M_Gamemode campaign) {
             if (group.seperatorType != UI_GamemodeTab.GamemodeLayoutGroup.SeperatorType.None) {
                 var sectionBreak = Instantiate(m_playPaneAssets!.sectionBreakAsset, contentRoot);
@@ -1046,13 +952,11 @@ namespace WhiteKnuckleTogether {
             return button;
         }
 
-        /// <summary>Sits in the empty top-right corner of the Play pane, where it has room unlike the Options row.</summary>
         private void CreateLobbyVisibilityDropdown(Transform playPane) {
             var dropdown = CreateDropdown("Lobby Visibility", playPane, LocalLobbyVisibilityDropdown.OptionNames);
             if (dropdown == null) return;
             dropdown.SetValueWithoutNotify((int)WKT.Instance.Settings.LocalLobbyVisibilityId);
             dropdown.gameObject.AddComponent<LocalLobbyVisibilityDropdown>();
-            // CreateDropdown returns the inner dropdown; the labelled root is the child of the pane.
             var root = dropdown.transform;
             while (root.parent != playPane)
                 root = root.parent;
@@ -1065,10 +969,6 @@ namespace WhiteKnuckleTogether {
             m_multiplayerLobbyVisibility = root.gameObject;
         }
 
-        /// <summary>
-        /// Sits under the lobby visibility and is labelled the same way: the name the lobby browser shows for lobbies this
-        /// player hosts. Built from a labelled dropdown row whose dropdown is swapped for a text field.
-        /// </summary>
         private void CreateLobbyNameInput(Transform playPane) {
             if (m_multiplayerLobbyVisibility == null || m_inputFab == null) return;
             var root = Spawn(m_dropdownFab, "lobby name");
@@ -1086,7 +986,6 @@ namespace WhiteKnuckleTogether {
             inputRect.anchoredPosition = dropdownRect.anchoredPosition;
             inputRect.SetSiblingIndex(dropdownRect.GetSiblingIndex());
             input.characterLimit = WKTLobbyConsts.MAX_LOBBY_NAME_LENGTH;
-            // Left empty, the lobby is named after the player.
             if (input.placeholder is TMP_Text placeholder)
                 placeholder.text = WKTLobbyData.GetLobbyName(null, SteamClient.Name);
             input.gameObject.AddComponent<LocalLobbyNameInput>();
@@ -1102,10 +1001,6 @@ namespace WhiteKnuckleTogether {
             m_multiplayerLobbyName = root;
         }
 
-        /// <summary>
-        /// Makes the seed popup's text field look like the settings dropdown it sits beside: the dropdown's box, and its
-        /// caption's font, colour, alignment and inset for the text.
-        /// </summary>
         private static void MatchDropdownStyle(TMP_InputField input, TMP_Dropdown dropdown) {
             const float placeholder_alpha = 0.45f;
             if (dropdown.targetGraphic is Image box && input.targetGraphic is Image field) {
@@ -1144,13 +1039,8 @@ namespace WhiteKnuckleTogether {
             text.color = color;
         }
 
-        /// <summary>
-        /// The Join tab: the lobby browser, between the tab buttons and Close. Taller than the Host tab's gamemodes, so more
-        /// lobbies fit, and inset at the sides to stay clear of the facility badge in the top-left corner.
-        /// </summary>
         private RectTransform CreateJoinTab(Transform tabObjects) {
             var rect = WKTUIBuild.CreateRect("Multiplayer Join Tab", tabObjects);
-            // Inactive before the browser is added, so it only asks Steam for lobbies once the tab is opened.
             rect.gameObject.SetActive(false);
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
@@ -1163,7 +1053,6 @@ namespace WhiteKnuckleTogether {
 
         private void OnMultiplayerTabChanged() => ShowHostOptions(m_multiplayerShown);
 
-        /// <summary>The lobby visibility and name only matter for hosting, so they show on the Host tab alone.</summary>
         private void ShowHostOptions(bool multiplayerShown) {
             var shown = multiplayerShown && (m_hostTabObject == null || m_hostTabObject.activeSelf);
             SetActive(m_multiplayerLobbyVisibility, shown);
@@ -1208,16 +1097,11 @@ namespace WhiteKnuckleTogether {
                 m_multiplayerToggleButtonText.text = shown ? "Singleplayer" : "Multiplayer";
         }
 
-        /// <summary>
-        /// Takes the player from any main menu screen to the lobby panel of <paramref name="gamemode"/>, the way the
-        /// host gets there by clicking through the menus.
-        /// </summary>
         private bool TryOpenMultiplayerLobby(M_Gamemode gamemode) {
             if (m_playGamemodeScreen == null || m_playGameButton == null) {
                 WKT.Instance.Logger.LogError("Cannot open lobby. Gamemode Screen or Play Game button is unavailable.");
                 return false;
             }
-            // Clicking it opens the Play screen and closes the other main menu screens.
             m_playGameButton.onClick.Invoke();
             SetMultiplayerShown(true);
             m_playGamemodeScreen.Initialize(gamemode);
@@ -1233,7 +1117,6 @@ namespace WhiteKnuckleTogether {
                 return;
             }
             m_playGamemodeScreen.Initialize(m_multiplayerCampaignGamemode);
-            // A session still running from before, like one this player took over as host, keeps its lobby.
             if (WKT.Instance.Network.Mode != NetworkMode.None) {
                 WKT.Instance.Logger.LogInfo("Opened the lobby of the active session.");
                 return;
@@ -1242,10 +1125,6 @@ namespace WhiteKnuckleTogether {
             WKT.Instance.Network.StartHost();
         }
 
-        /// <summary>
-        /// A session outlives a run, but this menu was just created and knows nothing about it. Shows its lobby again with
-        /// everyone in it, so the player is not left in an invisible session.
-        /// </summary>
         private void RestoreActiveSession() {
             var network = WKT.Instance.Network;
             if (network.Mode == NetworkMode.None) return;
@@ -1304,19 +1183,13 @@ namespace WhiteKnuckleTogether {
                 playerList.RefreshTags();
         }
 
-        /// <summary>Tells the player the host disconnected, if that is why the session ended.</summary>
         private static void ShowSessionEndReason() {
             if (WKT.Instance.Network.ConsumeEndReason() != WKTSessionEndReason.HostDisconnected) return;
             WKTAlert.ShowNotice("Disconnected", "The host disconnected and nobody could take over. The session has ended.");
         }
 
-        /// <summary>
-        /// Leaves the lobby panel when the session ends without the player pressing Back, like when the host leaves or
-        /// the client is rejected.
-        /// </summary>
         private void CloseMultiplayerLobby() {
             var gamemodeScreen = m_playGamemodeScreen;
-            // The gamemode selector is only locked while a gamemode window is open, so this skips a window Back closed.
             if (gamemodeScreen == null || gamemodeScreen.gamemodeSelectorGroup == null || gamemodeScreen.gamemodeSelectorGroup.interactable ||
                 !WKTMultiplayerGamemodes.TryGetId(gamemodeScreen.GetGamemode(), out _))
                 return;

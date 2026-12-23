@@ -7,42 +7,21 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Keeps the level's buttons themselves alike on every machine in a synced co-op run: how often each was pressed (a
-    /// one-press button turns grey for everyone), whether it can be pressed, and a toggle button's side (a fan switch shows
-    /// off for everyone once someone turned the fans off). The events a press sets off travel through <see cref="WKTDoorSync"/>;
-    /// only the button's state travels here, whatever pressed it: a hand, a rebar, a hammer or a grappling hook.
-    /// <para>
-    /// The machine where a button was pressed tells the host its new state; the host takes it and tells everyone. The host
-    /// also tells everyone when level scripting turns one of its buttons on or off, and replays every state it knows to players
-    /// who join. Owned by <see cref="WKTDoorSync"/>.
-    /// </para>
-    /// <para>
-    /// A button that starts a mover (an elevator, a lift: <c>UT_PathMover.StartMove</c>) only presses once every living player
-    /// is near it, so nobody is left below, and so do the buttons <see cref="WKTGatherCheck.CollectGatheredButtons"/> lists.
-    /// </para>
-    /// </summary>
     internal sealed class WKTButtonSync {
-        /// <summary>How close to a button that starts a mover every living player must be for it to press.</summary>
         public const float MOVER_GATHER_RADIUS = 10f;
         public const string WAIT_LABEL = "Waiting for everyone to come to the button";
         private const string c_start_move = nameof(UT_PathMover.StartMove);
-        /// <summary>How long the wait panel keeps saying who is missing after a button would not press.</summary>
         private const float c_notice_seconds = 4f;
         private static readonly List<ENV_ItemRecoverer> s_recoverers = new();
         private readonly WKTNetwork m_network;
         private readonly WKTOneWayDoors m_oneWayDoors;
         private readonly Dictionary<ulong, CL_Button> m_buttons = new();
         private readonly Dictionary<int, ulong> m_keys = new();
-        /// <summary>Host: every button's last state. Client: the host's states for buttons not indexed yet.</summary>
         private readonly Dictionary<ulong, WKTButtonState> m_states = new();
         private readonly Dictionary<int, bool> m_startsMover = new();
-        /// <summary>By button instance id, whether it sets off a security field (see <see cref="WKTGatherCheck.IsPassStart"/>).</summary>
         private readonly Dictionary<int, bool> m_passStarts = new();
-        /// <summary>By button instance id, what the listed buttons wait for.</summary>
         private readonly Dictionary<int, Gather> m_gathers = new();
         private readonly List<(string Path, float Radius, string? Zone, bool Above, string? Computer)> m_gatherScratch = new();
-        /// <summary>Who picked a perk at which computer this run, for the buttons that wait for everyone to (see <see cref="Gather.Computer"/>).</summary>
         private readonly HashSet<(string Computer, byte Player)> m_perkPicks = new();
         private readonly List<CL_Button> m_scratch = new();
         private readonly HashSet<int> m_personalButtons = new();
@@ -55,7 +34,6 @@ namespace WhiteKnuckleTogether {
             m_oneWayDoors = oneWayDoors;
         }
 
-        /// <summary>Set while a state from another machine is put on a button here, which is never sent back.</summary>
         public static bool IsApplying { get; private set; }
         private bool IsHost => m_network.Mode == NetworkMode.Host;
 
@@ -64,9 +42,6 @@ namespace WhiteKnuckleTogether {
             WKTComputerLevers.Collect(level, m_personalButtons);
             CollectRecovererButtons(level, m_personalButtons);
             foreach (var button in m_scratch) {
-                // A creature's own buttons run on the machine simulating it (see WKTEntityEvents). A computer's lever is each
-                // player's own (see WKTComputerLevers), and so is a lost and found's, which each machine turns on from its
-                // own player's lost items and roaches.
                 if (button == null || (button is not CL_ToggleButton && button.GetComponentInParent<Denizen>(true) != null) ||
                     m_personalButtons.Contains(button.GetInstanceID()) || !WKTContentSeeding.TryGetKey(button, out var key)) continue;
                 m_buttons[key] = button;
@@ -120,7 +95,6 @@ namespace WhiteKnuckleTogether {
             m_scratch.Clear();
         }
 
-        /// <summary>A button here took a press: everyone sees it pressed.</summary>
         public void OnLocalPress(CL_Button button) {
             if (!TryGetState(button, true, out var state)) return;
             if (IsHost)
@@ -129,7 +103,6 @@ namespace WhiteKnuckleTogether {
                 Send(state);
         }
 
-        /// <summary>Host only: level scripting turned a button on or off here.</summary>
         public void OnHostInteractableChanged(CL_Button button) {
             if (IsHost && TryGetState(button, false, out var state))
                 HostTake(state, null);
@@ -150,7 +123,6 @@ namespace WhiteKnuckleTogether {
             m_states[state.Key] = state.AsSettled();
         }
 
-        /// <summary>Host only: every button's state and the perks picked so far, for a player who just joined.</summary>
         public void SendAll(WKTPlayer player) {
             foreach (var state in m_states.Values) {
                 var writer = m_network.BeginMessage(WKTMessageId.ButtonState);
@@ -161,7 +133,6 @@ namespace WhiteKnuckleTogether {
                 m_network.SendToPlayer(player, WritePerkPicked(picker, computer), SendType.Reliable);
         }
 
-        /// <summary>The local player picked a perk at the computer <paramref name="computerId"/>: everyone hears of it.</summary>
         public void OnLocalPerkPicked(string computerId) {
             if (string.IsNullOrEmpty(computerId) || m_network.LocalPlayer is not { } local) return;
             m_perkPicks.Add((computerId, local.Id));
@@ -192,7 +163,6 @@ namespace WhiteKnuckleTogether {
             return writer;
         }
 
-        /// <summary>How many living players picked a perk at <paramref name="computerId"/>.</summary>
         private int CountLivingPickers(string computerId) {
             var picked = 0;
             if (ENT_Player.playerObject is { dead: false } && m_network.LocalPlayer is { } local && m_perkPicks.Contains((computerId, local.Id)))
@@ -204,7 +174,6 @@ namespace WhiteKnuckleTogether {
             return picked;
         }
 
-        /// <summary>A new host owns the buttons as they are on its machine.</summary>
         public void OnHostChanged() {
             m_states.Clear();
             if (!IsHost) return;
@@ -214,15 +183,9 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Whether a press of <paramref name="button"/> may go ahead here: a button that starts a mover waits for every living
-        /// player to be near it, a listed one for them to be near it or in its room, and one that shuts a hatch for good for
-        /// every living player to be above it (see <see cref="WKTOneWayDoors"/>). The wait panel says who is missing.
-        /// </summary>
         public bool AllowPress(CL_Button button) {
             if (m_network.Session.IsRace) return true;
             if (!m_oneWayDoors.AllowPress(button)) return false;
-            // A security field's button presses once everyone is up on its floor, without a word: the last one up presses it.
             if (IsPassStart(button) && !WKTGatherCheck.AllAbove(WKTGatherCheck.GetPassHeight(button))) return false;
             if (!TryGetGather(button, out var gather) || gather.IsMet(button, out _, out _)) return true;
             m_noticeButton = button;
@@ -231,7 +194,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>For a while after a button would not press, the wait panel says who is still missing.</summary>
         public void Update() {
             if (m_noticeButton == null || Time.unscaledTime >= m_noticeUntil) return;
             if (m_noticeGather.IsMet(m_noticeButton, out var near, out var living)) {
@@ -242,7 +204,6 @@ namespace WhiteKnuckleTogether {
                 living);
         }
 
-        /// <summary>What a press of <paramref name="button"/> waits for, if anything.</summary>
         private bool TryGetGather(CL_Button button, out Gather gather) {
             if (m_gathers.TryGetValue(button.GetInstanceID(), out gather)) return true;
             gather = new Gather(MOVER_GATHER_RADIUS, null, false, null, this);
@@ -261,14 +222,12 @@ namespace WhiteKnuckleTogether {
         private bool StartsMover(CL_Button button) {
             var id = button.GetInstanceID();
             if (m_startsMover.TryGetValue(id, out var starts)) return starts;
-            // A Bazaar's hatches take everyone in or out, so they wait like a mover's button (see WKTBazaar).
             starts = CallsStartMove(button.activeEvent) || button is CL_ToggleButton toggle && (CallsStartMove(toggle.onEvent) || CallsStartMove(toggle.offEvent)) ||
                      WKTBazaar.IsHatch(button);
             m_startsMover[id] = starts;
             return starts;
         }
 
-        /// <summary>Whether an event starts a mover, such as an elevator.</summary>
         public static bool CallsStartMove(UnityEngine.Events.UnityEventBase? unityEvent) {
             if (unityEvent == null) return false;
             var count = unityEvent.GetPersistentEventCount();
@@ -300,13 +259,11 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>Puts a state on a button here without setting off its events, which arrive on their own.</summary>
         private static void Apply(CL_Button button, WKTButtonState state) {
             IsApplying = true;
             try {
                 Fields.Presses(button) = state.Presses;
                 button.hasBeenPressed = state.HasBeenPressed;
-                // What SetInteractable plays on turning a button on or off (since v0.70).
                 var sound = state.IsActive == button.active ? null : state.IsActive ? button.activateSound : button.deactivateSound;
                 if (sound != null)
                     AudioManager.PlaySound(sound, button.transform.position);
@@ -326,11 +283,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Everyone a button waits for: inside <see cref="Zone"/> when set (with <see cref="Above"/>, anywhere above its floor),
-        /// else within <see cref="Radius"/> of it. With a
-        /// <see cref="Computer"/>, everyone having picked a perk at that computer will do too, and <c>near</c> counts the pickers.
-        /// </summary>
         private readonly struct Gather {
             public readonly float Radius;
             public readonly BoxCollider? Zone;
@@ -356,7 +308,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The button's private parts, found when first used: the test runtime cannot load the game's types eagerly.</summary>
         private static class Fields {
             public static readonly AccessTools.FieldRef<CL_Button, int> Presses = AccessTools.FieldRefAccess<CL_Button, int>("presses");
             public static readonly AccessTools.FieldRef<CL_Button, bool> Cooldown = AccessTools.FieldRefAccess<CL_Button, bool>("cooldown");

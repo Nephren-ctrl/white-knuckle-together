@@ -7,7 +7,6 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>The host's Remains freezes while any living player sees it (see <see cref="WKTViewerCreatures.IsSeenByAnyone"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_Remains_Active), nameof(DEN_Remains_Active.Update))]
     internal sealed class RemainsSeen_Patch {
         public static readonly MethodInfo IsVisible = AccessTools.PropertyGetter(typeof(Renderer), nameof(Renderer.isVisible));
@@ -18,7 +17,6 @@ namespace WhiteKnuckleTogether {
                 AccessTools.Method(typeof(WKTViewerCreatures), nameof(WKTViewerCreatures.IsSeenByAnyone)), out var count), count, "DEN_Remains_Active.Update");
     }
 
-    /// <summary>A Remains the host holds behind a remote player's head for their neck snap does nothing else meanwhile.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class RemainsHeld_Patch {
         public static IEnumerable<MethodBase> GetTargets() {
@@ -33,10 +31,6 @@ namespace WhiteKnuckleTogether {
         private static bool Prefix(DEN_Remains_Active __instance) => !WKTViewerCreatures.IsHeldForKill(__instance);
     }
 
-    /// <summary>
-    /// The Hunter's and Face's overlays follow each player's own distance from them, not the AI's target's
-    /// (see <see cref="WKTViewerCreatures"/>).
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class OverlayFromAI_Patch {
         public static readonly MethodInfo HunterSetScreenEffect = AccessTools.Method(typeof(DEN_Hunter), "SetScreenEffect");
@@ -60,7 +54,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>A Tracker's unease builds on each player near it, on their own machine (see <see cref="WKTViewerCreatures"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_Tracker), nameof(DEN_Tracker.Update))]
     internal sealed class TrackerUnease_Patch {
         public static readonly MethodInfo Enqueue = AccessTools.Method(typeof(PriorityQueue<FXManager.FXZoneStore, byte>), "Enqueue");
@@ -71,11 +64,6 @@ namespace WhiteKnuckleTogether {
                 AccessTools.Method(typeof(WKTViewerCreatures), nameof(WKTViewerCreatures.EnqueueTrackerEffectFromAI)), out var count), count, "DEN_Tracker.Update");
     }
 
-    /// <summary>
-    /// A Tracker that has lingered long enough hits the player it tracks (<c>DEN_Tracker.UpdateFulfilled</c>). The hit itself
-    /// already reaches that player (<see cref="EnemyTargets_Patch"/>); this aims its push from the Tracker at them too, not
-    /// at the player of the machine simulating it.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_Tracker), "UpdateFulfilled")]
     internal sealed class TrackerAttackPush_Patch {
         [UsedImplicitly]
@@ -84,7 +72,6 @@ namespace WhiteKnuckleTogether {
                 count, "DEN_Tracker.UpdateFulfilled");
     }
 
-    /// <summary>A Teeth fears every player's lights, not just the host's (see <see cref="WKTViewerCreatures.GetFearRating"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(AIC_Teeth_Chase), nameof(AIC_Teeth_Chase.Execute))]
     internal sealed class TeethLightFear_Patch {
         public static readonly MethodInfo GetHighestEffectorFearRating = AccessTools.Method(typeof(CL_Lamp), nameof(CL_Lamp.GetHighestEffectorFearRating));
@@ -95,7 +82,6 @@ namespace WhiteKnuckleTogether {
                 AccessTools.Method(typeof(WKTViewerCreatures), nameof(WKTViewerCreatures.GetFearRating)), out var count), count, "AIC_Teeth_Chase.Execute");
     }
 
-    /// <summary>A Teeth's bite on a remote player reaches their machine, which decides whether it kills (see <see cref="WKTTeethKills.Bite"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(AIC_Teeth_Chase), nameof(AIC_Teeth_Chase.Execute))]
     internal sealed class TeethBite_Patch {
         public static readonly MethodInfo Damage = AccessTools.Method(typeof(GameEntity), nameof(GameEntity.Damage), new[] { typeof(Damageable.DamageInfo) });

@@ -4,12 +4,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A turret's gun, which its <c>FixedUpdate</c> turns toward its target, scans with when idle and sprays with once knocked
-    /// over, follows the simulating machine's. So do whether it is switched on and whether it is dead, which it can become
-    /// without <c>Kill</c> (knocked over). Each shot's tracer, flash and hit particles (<c>PlayTracer</c>) replay from the
-    /// puppet's barrel to where the shot ended.
-    /// </summary>
     internal sealed class WKTTurretPresenter : WKTPuppetPresenterBase {
         private const float c_follow_rate = 15f;
         private const byte c_active = 1;
@@ -31,7 +25,6 @@ namespace WhiteKnuckleTogether {
 
         public WKTTurretPresenter(GameEntity entity) : base(entity) => m_turret = (DEN_Turret)entity;
 
-        /// <summary>Simulating machine: a shot's tracer was played toward <paramref name="end"/>.</summary>
         public void OnTracer(Vector3 end, bool playHitParticle) {
             if (m_replaying) return;
             m_shots++;
@@ -58,7 +51,6 @@ namespace WhiteKnuckleTogether {
                 !WKTWire.TryGetPosition(reader, out var end)) return false;
             m_gun = gun;
             m_turret.active = (flags & c_active) != 0;
-            // Knocked over, a turret dies without Kill: the puppet only learns of it here.
             if ((flags & c_dead) != 0)
                 m_turret.dead = true;
             m_shotHit = (flags & c_hit_particle) != 0;

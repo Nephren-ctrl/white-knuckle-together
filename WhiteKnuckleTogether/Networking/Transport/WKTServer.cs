@@ -5,14 +5,9 @@ using Steamworks.Data;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The host side of the session. Connections stay pending until they send a valid Hello, and only then become
-    /// players. All callbacks run on the main thread from <see cref="SocketManager.Receive"/> or Steam callbacks.
-    /// </summary>
     public sealed class WKTServer : ISocketManager {
         public event Action<WKTPlayer>? PlayerConnectedEvent;
         public event Action<WKTPlayer>? PlayerDisconnectedEvent;
-        /// <summary>The shared progression was worked out again, as a player joined or left.</summary>
         public event Action? SharedProgressionChangedEvent;
         private readonly Dictionary<byte, WKTPlayer> m_playerMap = new();
         private readonly Dictionary<uint, byte> m_connectionToPlayerIdMap = new();
@@ -22,7 +17,6 @@ namespace WhiteKnuckleTogether {
         private readonly List<WKTProgressionProfile> m_profileBuffer = new(WKTLobbyConsts.MAX_PLAYERS);
         private readonly WKTProgressionProfile m_helloProfile = new();
         private readonly WKTReconnectRoster m_reconnectRoster = new();
-        /// <summary>The Steam accounts the host banned this session, turned away if they try to join again.</summary>
         private readonly HashSet<ulong> m_banned = new();
         private readonly ByteIdPool m_playerIdPool = new();
         private readonly NetDataWriter m_writer = new();
@@ -37,14 +31,8 @@ namespace WhiteKnuckleTogether {
 
         public WKTPlayer? HostPlayer { get; private set; }
         public int PlayerCount => m_playerMap.Count;
-        /// <summary>Players of an adopted session that have not reconnected yet. See <see cref="AdoptSession"/>.</summary>
         public int AwaitingReconnectCount => m_reconnectRoster.Count;
-        /// <summary>While true, new clients are rejected: they could not join the run already being played.</summary>
         public bool IsRunInProgress { get; set; }
-        /// <summary>
-        /// What every admitted player has unlocked, recomputed whenever a player joins or leaves. Content outside it must
-        /// not be shown in a multiplayer run, so the least progressed player is never spoiled.
-        /// </summary>
         public WKTProgressionProfile SharedProgression { get; } = new();
 
         public WKTServer(WKTMessageDispatcher dispatcher, string gameVersion, string modVersion,
@@ -63,7 +51,6 @@ namespace WhiteKnuckleTogether {
         }
 
         public void OnConnecting(Connection connection, ConnectionInfo info) {
-            // Capacity and versions are checked on Hello so the client can be told why it was rejected.
             connection.Accept();
         }
 
@@ -93,13 +80,10 @@ namespace WhiteKnuckleTogether {
                 m_dispatcher.Dispatch(player, reader);
                 return;
             }
-            // Anything ahead of the Hello, like gameplay a reconnecting client queued, is dropped. The connection stays
-            // pending, so it still has to say Hello before the handshake times out.
             if (!IsHello(reader) || !m_pendingConnections.Remove(connection.Id, out var pending)) return;
             HandleHello(pending, reader);
         }
 
-        /// <summary>Expires connections that never completed the handshake, and players that never reconnected.</summary>
         public void Tick(float time) {
             m_time = time;
             m_reconnectRoster.CollectExpired(time, m_expiredPlayers);
@@ -136,11 +120,6 @@ namespace WhiteKnuckleTogether {
             PlayerConnectedEvent?.Invoke(player);
         }
 
-        /// <summary>
-        /// Takes over the session of a host that left, in place of <see cref="CreateHostPlayer"/>: the local player becomes
-        /// the host, and everyone else but the old host keeps their id and player object, and has
-        /// <see cref="WKTNetworkConsts.RECONNECT_TIMEOUT"/> to reconnect. No events are raised for anyone kept.
-        /// </summary>
         public void AdoptSession(WKTPlayer localPlayer, IEnumerable<WKTPlayer> players, byte oldHostId, float time) {
             if (HostPlayer != null) return;
             m_time = time;
@@ -163,10 +142,6 @@ namespace WhiteKnuckleTogether {
             m_log($"Took over as host. Waiting for {m_reconnectRoster.Count} players to reconnect.");
         }
 
-        /// <summary>
-        /// Called when the local host leaves on purpose. Tells every connected client who takes over, then closes their
-        /// connections once the message is delivered. False, doing nothing, when no other player is connected.
-        /// </summary>
         public bool TryHandOver(out WKTPlayer? successor) {
             if (HostPlayer == null || !WKTHostSuccession.TryPickSuccessor(m_playerMap, HostPlayer.Id, out successor)) {
                 successor = null;
@@ -183,10 +158,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>
-        /// Removes a player right away, without waiting for their connection to time out, such as when they left the
-        /// Steam lobby. False if no player has <paramref name="steamId"/>.
-        /// </summary>
         public bool Kick(SteamId steamId) {
             if (m_reconnectRoster.TryClaim(steamId.Value, out var awaiting)) {
                 OnPlayerRemoved(awaiting, "left before reconnecting");
@@ -204,10 +175,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>
-        /// The host throws <paramref name="player"/> out: they are told so and removed at once. A kicked player may join
-        /// again; a banned one is turned away for the rest of the session. False for the host or a player not in the session.
-        /// </summary>
         public bool KickPlayer(WKTPlayer player, bool ban) {
             if (player.IsHost || !m_playerMap.TryGetValue(player.Id, out var current) || current != player) return false;
             if (ban)
@@ -219,23 +186,19 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>The Steam accounts banned this session.</summary>
         public IReadOnlyCollection<ulong> Banned => m_banned;
 
-        /// <summary>Turns a Steam account away for the rest of the session, such as one the old host banned before this machine took over.</summary>
         public void Ban(ulong steamId) => m_banned.Add(steamId);
 
         public bool TryGetPlayer(byte id, out WKTPlayer player) => m_playerMap.TryGetValue(id, out player);
 
         public IEnumerable<WKTPlayer> GetPlayersEnumerable() => m_playerMap.Values;
 
-        /// <summary>Sends to one remote player. Sending to the host player is a no-op since it is local.</summary>
         public void Send(WKTPlayer player, NetDataWriter writer, SendType sendType) {
             if (player.IsHost) return;
             m_sender.Send(player.Connection, writer.Data, writer.Length, sendType);
         }
 
-        /// <summary>Sends to every remote player, optionally skipping one.</summary>
         public void Broadcast(NetDataWriter writer, SendType sendType, WKTPlayer? except = null) {
             foreach (var player in m_playerMap.Values) {
                 if (player.IsHost || ReferenceEquals(player, except)) continue;
@@ -250,7 +213,6 @@ namespace WhiteKnuckleTogether {
                 Reject(pending.connection, WKTRejectReason.Malformed);
                 return;
             }
-            // A player of an adopted session already has a place: they are let back in even mid-run or when full.
             var isReconnecting = m_reconnectRoster.Contains(steamId.Value);
             var reason = WKTHandshake.Validate(hello, m_gameVersion, m_modVersion,
                 isReconnecting ? 0 : m_playerMap.Count + m_reconnectRoster.Count, WKTLobbyConsts.MAX_PLAYERS,
@@ -261,7 +223,6 @@ namespace WhiteKnuckleTogether {
                 Reject(pending.connection, reason);
                 return;
             }
-            // Read after validation so a client on another protocol is told so, rather than that its hello is malformed.
             if (!WKTProgressionProfile.TryRead(reader, m_helloProfile)) {
                 m_log($"Rejected {steamId}: malformed progression profile.");
                 Reject(pending.connection, WKTRejectReason.Malformed);
@@ -273,7 +234,6 @@ namespace WhiteKnuckleTogether {
                 player.Rebind(pending.connection, pending.info);
             } else {
                 player = new WKTPlayer(pending.connection, pending.info, new Friend(steamId), m_playerIdPool.GetNext(), false);
-                // Announce to existing players before adding, so the new player is not told about itself twice.
                 WKTMessageDispatcher.BeginMessage(m_writer, WKTMessageId.PlayerJoined);
                 ToEntry(player).Write(m_writer);
                 Broadcast(m_writer, SendType.Reliable);
@@ -283,7 +243,6 @@ namespace WhiteKnuckleTogether {
             m_playerMap.Add(player.Id, player);
             m_connectionToPlayerIdMap.Add(pending.connection.Id, player.Id);
             RecomputeSharedProgression();
-            // Players still reconnecting are included, so nobody drops them only to be told about them again.
             WKTMessageDispatcher.BeginMessage(m_writer, WKTMessageId.Welcome);
             WKTWelcomeMessage.WriteHeader(m_writer, player.Id, (byte)(m_playerMap.Count + m_reconnectRoster.Count));
             foreach (var existing in m_playerMap.Values)
@@ -299,7 +258,6 @@ namespace WhiteKnuckleTogether {
             PlayerConnectedEvent?.Invoke(player);
         }
 
-        /// <summary>Whether the message is a Hello, without consuming anything.</summary>
         private static bool IsHello(NetDataReader reader) {
             var position = reader.Position;
             var isHello = reader.TryGetByte(out var id) && id == (byte)WKTMessageId.Hello;
@@ -313,7 +271,6 @@ namespace WhiteKnuckleTogether {
             return WKTHelloMessage.TryRead(reader, out hello);
         }
 
-        /// <summary>Everything that follows a player leaving, once they are out of the player map and roster.</summary>
         private void OnPlayerRemoved(WKTPlayer player, string reason) {
             m_playerIdPool.Recycle(player.Id);
             RecomputeSharedProgression();
@@ -356,7 +313,6 @@ namespace WhiteKnuckleTogether {
             WKTMessageDispatcher.BeginMessage(m_writer, WKTMessageId.Reject);
             m_writer.Put((byte)reason);
             m_sender.Send(connection, m_writer.Data, m_writer.Length, SendType.Reliable);
-            // Lingering lets the reliable reject message flush before the connection is torn down.
             m_sender.Close(connection, true, $"Rejected: {reason}");
         }
 

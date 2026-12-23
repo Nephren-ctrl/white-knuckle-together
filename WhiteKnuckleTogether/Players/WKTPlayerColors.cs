@@ -1,11 +1,6 @@
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The color that stands for a player wherever they are named: the lobby list, the chat, the voice HUD and pause panel, the
-    /// race results and the name shown when looking at them. One per player id, so it is the same on every machine and stays
-    /// theirs for the session. Readable on dark backgrounds. Use <see cref="WKTPlayer.Color"/> where a player is at hand.
-    /// </summary>
     internal static class WKTPlayerColors {
         private static readonly Color32[] s_colors = {
             new(255, 196, 64, 255),
@@ -21,7 +16,6 @@ namespace WhiteKnuckleTogether {
 
         public static Color32 Get(byte playerId) => s_colors[playerId % s_colors.Length];
 
-        /// <summary>The color as "RRGGBB", for rich text tags.</summary>
         public static string GetHex(byte playerId) => s_hex[playerId % s_hex.Length];
 
         private static string[] BuildHex() {

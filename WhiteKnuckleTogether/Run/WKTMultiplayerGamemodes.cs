@@ -1,15 +1,9 @@
 using System;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The multiplayer gamemodes the main menu builds at runtime (they are clones, not game assets, so the game's own
-    /// asset lookup cannot find them). Lets a client resolve the gamemode named in StartRun, and tells multiplayer runs
-    /// apart from singleplayer ones when Play is pressed.
-    /// </summary>
     internal static class WKTMultiplayerGamemodes {
         private static readonly M_Gamemode?[] s_gamemodes = new M_Gamemode?[GetIdCount()];
 
-        /// <summary>Replaces any gamemode registered for <paramref name="id"/>, e.g. when the main menu reloads.</summary>
         public static void Register(GamemodeId id, M_Gamemode gamemode) => s_gamemodes[(int)id] = gamemode;
 
         public static bool TryGet(GamemodeId id, out M_Gamemode gamemode) {

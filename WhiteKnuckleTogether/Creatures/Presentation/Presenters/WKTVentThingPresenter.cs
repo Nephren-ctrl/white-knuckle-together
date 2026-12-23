@@ -6,26 +6,14 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The Vent Thing's hand and arms. Its <c>LateUpdate</c> moves the hand along a path from its body and lays an arm along
-    /// that path (<c>CalculateArms</c>); all of it is AI. The simulating machine sends the hand's position and rotation, whether it is
-    /// retreating, its stamina and whether it holds someone, and the arm's path points (packed by <see cref="WKTOffsetCodec"/>
-    /// from the body), and which player it holds. The puppet lays its arms along those points as <c>CalculateArms</c> does,
-    /// and fades its fatigue loop as the game does. On the held player's own machine it shows what <c>PullTarget</c> shows the
-    /// held player: the hand over their camera, reddening as it tires, the grab's vignettes and the tension loop, until it lets
-    /// go (see <see cref="WKTVentThingGrabs"/>).
-    /// </summary>
     internal sealed class WKTVentThingPresenter : WKTPuppetPresenterBase {
-        /// <summary>The most arm points sent. A longer path keeps its first points; the last arm still reaches the hand.</summary>
         public const int MAX_POINTS = 32;
-        /// <summary><c>CalculateArms</c>' cap on arm objects.</summary>
         private const int c_max_arms = 50;
         private const float c_follow_rate = 14f;
         private const float c_snap_distance = 6f;
         private const byte c_retreating = 1;
         private const byte c_holding = 2;
         private const float c_grab_rate = 5f;
-        /// <summary>From <c>PullTarget</c>: how the held player is turned, away from the pull far from the body and into it near it.</summary>
         private const float c_turn_distance = 10f;
         private const float c_turn_rate = 2f;
         private const float c_far_turn_angle = 60f;
@@ -51,7 +39,6 @@ namespace WhiteKnuckleTogether {
         private static readonly int s_retreatingBool = Animator.StringToHash("retreating");
         private static readonly int s_slack = Shader.PropertyToID("_Slack");
         private static readonly int s_wiggle = Shader.PropertyToID("_Wiggle");
-        /// <summary>Simulating machine: the arm's points for this frame's state, reused.</summary>
         private static readonly List<Vector3> s_points = new(MAX_POINTS + 1);
         private readonly DEN_VentThing m_ventThing;
         private readonly Vector3[] m_points = new Vector3[MAX_POINTS];
@@ -59,9 +46,7 @@ namespace WhiteKnuckleTogether {
         private Vector3 m_hand;
         private Quaternion m_handRotation;
         private bool m_retreating;
-        /// <summary>The player the hand holds, or <see cref="WKTEntityAuthority.NOBODY"/>.</summary>
         private byte m_heldPlayer = WKTEntityAuthority.NOBODY;
-        /// <summary>Whether the local player is shown held here, and how far the hand over their camera has come up.</summary>
         private bool m_showingHeld;
         private float m_grabTime;
         private float m_trembleTime;
@@ -115,7 +100,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>The points <c>CalculateArms</c> lays the arm along, between the body and the hand.</summary>
         public static void CollectPoints(DEN_VentThing thing, List<Vector3> points) {
             points.Clear();
             var current = s_currentWaypoint(thing);
@@ -137,7 +121,6 @@ namespace WhiteKnuckleTogether {
             var thing = m_ventThing;
             var hand = thing.hand;
             if (!m_handReady) {
-                // The puppet's hand only follows the simulating machine's: it must not fall or be pushed around here.
                 var body = s_handRigidbody(thing);
                 if (body != null)
                     body.isKinematic = true;
@@ -157,7 +140,6 @@ namespace WhiteKnuckleTogether {
             FadeLoops(thing);
         }
 
-        /// <summary>This machine has no path to where the hand was shown, so it starts over from the body, as after a world offset.</summary>
         public override void OnTakenOver() {
             if (m_showingHeld)
                 Release(m_ventThing);
@@ -170,7 +152,6 @@ namespace WhiteKnuckleTogether {
             m_ventThing.hand.position = m_ventThing.transform.position;
         }
 
-        /// <summary>The id of the player a simulating machine's Vent Thing holds: its engaged player.</summary>
         private static byte HeldPlayerOf(DEN_VentThing thing) {
             var target = WKTTargets.TargetOf(thing);
             if (target != WKTTargets.LOCAL) return target;
@@ -178,7 +159,6 @@ namespace WhiteKnuckleTogether {
             return local != null ? local.Id : WKTEntityAuthority.NOBODY;
         }
 
-        /// <summary><c>PullTarget</c>'s part for the held player, on their own machine, and <c>DropTarget</c>'s once let go.</summary>
         private void ShowHeld(DEN_VentThing thing, float deltaTime) {
             var local = WKT.Instance.Network.LocalPlayer;
             var player = ENT_Player.playerObject;
@@ -230,7 +210,6 @@ namespace WhiteKnuckleTogether {
         private void Release(DEN_VentThing thing) {
             m_showingHeld = false;
             m_grabTime = 0f;
-            // The host that held them may have left without letting go.
             var player = ENT_Player.playerObject;
             if (player != null) {
                 player.SetGravity(true);
@@ -252,7 +231,6 @@ namespace WhiteKnuckleTogether {
             ui.SetVignetteTarget(c_hurt, 0f);
         }
 
-        /// <summary><c>DEN_VentThing.CalculateArms</c> along the received points.</summary>
         private void LayArms(DEN_VentThing thing) {
             var arms = s_arms(thing);
             var renderers = s_armRenderers(thing);
@@ -289,7 +267,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The fatigue and tension loops' fades from <c>DEN_VentThing.LateUpdate</c>.</summary>
         private void FadeLoops(DEN_VentThing thing) {
             var group = thing.clipHandler != null ? thing.clipHandler.GetGroup("hand") : null;
             if (group == null) return;

@@ -8,10 +8,8 @@ namespace WhiteKnuckleTogether {
         private const string c_pause_menu = "Canvas/Pause/Pause Menu";
         private const string c_layout = "Pause Buttons/Pause Layout";
         private const string c_exit = c_layout + "/Exit";
-        /// <summary>The spacer between the pause buttons' rows.</summary>
         private const string c_gap = c_layout + "/Gap.01";
         private const string c_verify_exit = "Verify-Exit";
-        /// <summary>The game's restart confirmation, which the host's Back to Lobby button opens instead.</summary>
         private const string c_verify_lobby = "Verify-Restart";
         private TMP_Text? m_verifyExitTitle;
         private GameObject? m_backToLobby;
@@ -39,11 +37,6 @@ namespace WhiteKnuckleTogether {
                 WKT.InstanceOrNull.Network.OnHostChanged -= RefreshForHost;
         }
 
-        /// <summary>
-        /// The game's Restart button becomes the host's Back to Lobby, which opens the restart confirmation (see
-        /// <see cref="HookBackToLobby"/>). It moves out of the exit row to the bottom of the pause buttons, under
-        /// Disconnect and spaced like the rows above, and is shown only to the host.
-        /// </summary>
         private void ModifyEndRunOptions(Transform pauseMenu) {
             if (!WKTUIPath.TryFind<RectTransform>(pauseMenu, c_layout + "/Settings", out var settingsRect, true)) return;
             if (WKTUIPath.TryFind<RectTransform>(pauseMenu, c_exit + "/Restart", out var restartRect, true) &&
@@ -76,7 +69,6 @@ namespace WhiteKnuckleTogether {
             RefreshForHost();
         }
 
-        /// <summary>Also called when another player takes over as host, which this player may now be.</summary>
         private void RefreshForHost() {
             var isHost = WKT.Instance.Network.Mode == NetworkMode.Host;
             if (m_backToLobby != null)
@@ -102,7 +94,6 @@ namespace WhiteKnuckleTogether {
 
         private void OnDisconnectClicked() => WKT.Instance.Network.Stop();
 
-        /// <summary>The restart confirmation asks about taking everyone back instead, and its button only does that.</summary>
         private static void HookBackToLobby(Transform pauseMenu) {
             if (WKTUIPath.TryFind<TMP_Text>(pauseMenu, c_verify_lobby + "/Overview Titles/Title Text", out var title, true))
                 title.text = "<color=red>END THE RUN FOR EVERYONE?";

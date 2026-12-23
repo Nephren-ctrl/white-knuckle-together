@@ -4,11 +4,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The host tells clients about one of its world objects: the handle every later message about it uses, the key a
-    /// client's own copy has if it built the same one, and what is needed to spawn it if it did not. Sent reliably.
-    /// Positions are world-offset-corrected.
-    /// </summary>
     public sealed class WKTEntityBind {
         public const byte FLAG_ACTIVE = 1 << 0;
         private const byte c_known_flags = FLAG_ACTIVE;
@@ -18,13 +13,10 @@ namespace WhiteKnuckleTogether {
         public ulong Key { get; set; }
         public WKTNetKind Kind { get; set; }
         public byte Flags { get; set; }
-        /// <summary>The asset id to spawn it from: <c>GameEntity.entityPrefabID</c> or <c>Item.prefabName</c>. May be empty.</summary>
         public string PrefabId { get; set; } = string.Empty;
-        /// <summary>The level it belongs to, from <c>WKTContentSeeding</c>. Zero when it belongs to none.</summary>
         public ulong LevelKey { get; set; }
         public Vector3 Position { get; set; }
         public Quaternion Rotation { get; set; } = Quaternion.identity;
-        /// <summary>An item's <c>Item.data</c>. Empty for everything else.</summary>
         public List<string> ItemData { get; } = new();
 
         public bool IsActive => (Flags & FLAG_ACTIVE) != 0;
@@ -58,10 +50,6 @@ namespace WhiteKnuckleTogether {
                 writer.Put(ItemData[i], WKTWire.MAX_ID_LENGTH);
         }
 
-        /// <summary>
-        /// Reads into <paramref name="bind"/>. Fails on truncation, handle 0, unknown kinds or flags, overlong strings, too much
-        /// item data, out-of-range positions and non-unit rotations.
-        /// </summary>
         public static bool TryRead(NetDataReader reader, WKTEntityBind bind) {
             bind.ItemData.Clear();
             if (!reader.TryGetUShort(out var handle) || handle == 0) return false;

@@ -4,28 +4,20 @@ using System.IO;
 using System.Text;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Hides bad words in chat messages, for players who turned on "Censor Chat". Only changes what this player sees: other
-    /// players and the network still get the message as written. Words are compared case-insensitively with common
-    /// letter-for-symbol swaps (sh1t, @ss) undone, so a matched word keeps its first character and the rest becomes '*'.
-    /// </summary>
     internal sealed class WKTChatFilter {
         public const char MASK = '*';
         private const string c_resource_suffix = "badwords.txt";
         private const char c_root_prefix = '*';
         private const char c_comment_prefix = '#';
-        /// <summary>Endings stripped to find a listed word in its inflections (dicks, raping, wankers).</summary>
         private static readonly string[] s_suffixes = { "s", "es", "ing", "ed", "er", "ers", "y", "ies" };
         private static WKTChatFilter? s_default;
         private readonly HashSet<string> m_words = new(StringComparer.Ordinal);
-        /// <summary>Words with doubled letters collapsed ("fuuuck" to "fuck"), for stretched spellings.</summary>
         private readonly HashSet<string> m_collapsedWords = new(StringComparer.Ordinal);
         private readonly List<string> m_roots = new();
         private readonly StringBuilder m_result = new();
         private readonly StringBuilder m_token = new();
         private readonly StringBuilder m_scratch = new();
 
-        /// <summary>The filter with the mod's built-in word list.</summary>
         public static WKTChatFilter Default => s_default ??= LoadDefault();
 
         public WKTChatFilter(IEnumerable<string> lines) {
@@ -45,7 +37,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary><paramref name="text"/> with every bad word masked. The same string when there are none.</summary>
         public string Censor(string text) {
             m_result.Clear();
             var changed = false;
@@ -77,7 +68,6 @@ namespace WhiteKnuckleTogether {
                 m_token.Append(Fold(text[i]));
             var token = m_token.ToString();
             if (IsListed(token) || ContainsRoot(token)) return true;
-            // Only stretched spellings are compared collapsed, or "as" would match "ass".
             var collapsed = Collapse(token);
             return collapsed.Length != token.Length && (m_collapsedWords.Contains(collapsed) || ContainsRoot(collapsed));
         }
@@ -114,10 +104,6 @@ namespace WhiteKnuckleTogether {
             return new string(chars);
         }
 
-        /// <summary>
-        /// Letters, digits and the symbols people swap in for letters. '!' only counts before a letter or digit, since it ends
-        /// most sentences it appears in.
-        /// </summary>
         private static bool IsWordChar(string text, int i) {
             var c = text[i];
             if (char.IsLetterOrDigit(c) || c == '@' || c == '$') return true;

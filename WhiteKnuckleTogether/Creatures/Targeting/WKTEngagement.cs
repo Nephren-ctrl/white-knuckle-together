@@ -3,29 +3,14 @@ using HarmonyLib;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Which enemy types hand their simulation to the player they are engaged with, and where each keeps its target, from
-    /// the game's own code. Looked up once per type.
-    /// <list type="bullet">
-    /// <item>The basic denizen and navigator families (moth fliers, swimmers, hoppers, gantry turrets, crawlers, phages),
-    /// basic fliers and turrets: <c>targetComponent</c> (an <see cref="AITargetComponent"/>) and <see cref="AIGameEntity.target"/>.</item>
-    /// <item>Bloodbugs and drones: their own private <c>Target</c> record.</item>
-    /// </list>
-    /// Everything else stays the host's to simulate. That covers enemies driven from the host's player directly (hunters,
-    /// chase killers, trackers, teeth, vent things, pseudopods, faces), barnacles (whose tongues clients already decide) and
-    /// ticks (whose attaching the host decides).
-    /// </summary>
     internal static class WKTEngagement {
-        /// <summary>How long a newly given target stays remembered, as when the game retargets an enemy that took damage.</summary>
         private const float c_memory = 4f;
         private static readonly AccessTools.FieldRef<DEN_Bloodbug, DEN_Bloodbug.Target> s_bloodbugTarget =
             AccessTools.FieldRefAccess<DEN_Bloodbug, DEN_Bloodbug.Target>("bloodbugTarget");
         private static readonly AccessTools.FieldRef<DEN_Drone, DEN_Drone.Target> s_droneTarget = AccessTools.FieldRefAccess<DEN_Drone, DEN_Drone.Target>("droneTarget");
 
-        /// <summary>Whether authority over <paramref name="entity"/> follows the player it is engaged with.</summary>
         public static bool Supports(GameEntity? entity) => entity != null && WKTEngagementKinds.Of(entity.GetType()) != WKTEngagementKind.None;
 
-        /// <summary>What the enemy is going for right now, or null.</summary>
         public static Transform? ReadTarget(GameEntity entity) {
             switch (WKTEngagementKinds.Of(entity.GetType())) {
                 case WKTEngagementKind.TargetComponent:
@@ -40,10 +25,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Points the enemy at <paramref name="target"/>, remembered as freshly seen, or clears its target when null, so its
-        /// own AI carries on from there once it is simulated here.
-        /// </summary>
         public static void SetTarget(GameEntity entity, Transform? target) {
             switch (WKTEngagementKinds.Of(entity.GetType())) {
                 case WKTEngagementKind.TargetComponent:
@@ -71,10 +52,6 @@ namespace WhiteKnuckleTogether {
                 ai.sight.SetTargetAsVisible(target, c_memory);
         }
 
-        /// <summary>
-        /// Which player <paramref name="target"/> is: the local player's id for the local player, a remote player's id for their
-        /// stand-in on the host, and <see cref="WKTEntityAuthority.NOBODY"/> for anything else.
-        /// </summary>
         public static byte PlayerOf(Transform? target, byte localId) {
             if (target == null) return WKTEntityAuthority.NOBODY;
             var proxy = target.GetComponentInParent<WKTPlayerProxy>();
@@ -111,7 +88,6 @@ namespace WhiteKnuckleTogether {
             record.lastSightedTimer = memory;
         }
 
-        /// <summary>Whether a tick is latched onto its victim, as its own model shows (on a puppet, as the owner's state shows).</summary>
         public static bool IsLatched(GameEntity? entity) => entity is DEN_Hopper_Tick { attachModel: { activeSelf: true } };
 
         public static AITargetComponent? GetTargetComponent(GameEntity entity) =>

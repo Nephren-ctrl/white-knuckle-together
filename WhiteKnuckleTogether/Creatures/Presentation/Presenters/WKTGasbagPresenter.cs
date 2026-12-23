@@ -2,13 +2,8 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A gasbag picks its size and mesh at random when it starts. Gasbags spawned while the run goes on roll differently on
-    /// each machine, so the puppet takes the simulating machine's.
-    /// </summary>
     internal sealed class WKTGasbagPresenter : WKTPuppetPresenterBase {
         private const byte c_no_mesh = byte.MaxValue;
-        /// <summary>Larger than any gasbag, but rejects garbage.</summary>
         private const float c_max_scale = 100f;
         private readonly DEN_Gasbag m_gasbag;
         private readonly MeshFilter? m_meshFilter;

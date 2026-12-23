@@ -4,22 +4,15 @@ using Steamworks;
 using Steamworks.Data;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A public lobby as the lobby browser shows it, read from the lobby data its host writes. Lobby data is untrusted, so
-    /// every text is sanitized. Instances are reused from refresh to refresh.
-    /// </summary>
     internal sealed class WKTLobbyListing {
         public const int UNKNOWN_PING = -1;
-        /// <summary>A version longer than this is cut, as only a few characters of it are shown.</summary>
         private const int c_max_version_length = 16;
 
         public SteamId Id { get; private set; }
         public string Name { get; private set; } = string.Empty;
-        /// <summary>The names of the players in the session, the host first.</summary>
         public List<string> Members { get; } = new(WKTLobbyConsts.MAX_PLAYERS);
         public int MemberCount { get; private set; }
         public int MaxMembers { get; private set; }
-        /// <summary>The estimated round trip to the host in milliseconds, or <see cref="UNKNOWN_PING"/>.</summary>
         public int Ping { get; private set; }
         public string ModVersion { get; private set; } = string.Empty;
         public WKTLobbyListingStatus Status { get; private set; }
@@ -36,7 +29,6 @@ namespace WhiteKnuckleTogether {
                 lobby.GetData(WKTLobbyConsts.KEY_IN_RUN) == "1", MemberCount, MaxMembers, localModVersion, localGameVersion);
         }
 
-        /// <summary>Joinable lobbies first, then the closest, then by name.</summary>
         public static int Compare(WKTLobbyListing a, WKTLobbyListing b) {
             var joinable = (b.Status == WKTLobbyListingStatus.Joinable).CompareTo(a.Status == WKTLobbyListingStatus.Joinable);
             if (joinable != 0) return joinable;
@@ -44,7 +36,6 @@ namespace WhiteKnuckleTogether {
             return ping != 0 ? ping : string.CompareOrdinal(a.Name, b.Name);
         }
 
-        /// <summary>Known pings before unknown ones, lowest first.</summary>
         private static int ComparePing(int a, int b) {
             if (a == b) return 0;
             if (a == UNKNOWN_PING) return 1;
@@ -52,7 +43,6 @@ namespace WhiteKnuckleTogether {
             return a.CompareTo(b);
         }
 
-        /// <summary>The round trip to a host at <paramref name="location"/>, from Steam's relay ping data.</summary>
         private static int EstimatePing(string? location) {
             if (string.IsNullOrEmpty(location)) return UNKNOWN_PING;
             var parsed = NetPingLocation.TryParseFromString(location);

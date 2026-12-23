@@ -18,9 +18,6 @@ namespace WhiteKnuckleTogether {
         private static ManualLogSource? s_logger;
 
         internal static WKTConfig? ModConfig { get; private set; }
-        /// <summary>
-        /// False once the mod found it doesn't fit the installed game. It then removes all its patches, so the game runs as it ships.
-        /// </summary>
         internal static bool IsMultiplayerAvailable { get; private set; }
 
         [UsedImplicitly]
@@ -35,7 +32,6 @@ namespace WhiteKnuckleTogether {
             ApplyPatches();
         }
 
-        /// <summary>Removes every patch and tells the player, leaving the game exactly as it ships.</summary>
         internal static void SwitchOff(string reason) {
             IsMultiplayerAvailable = false;
             s_harmony.UnpatchSelf();
@@ -60,7 +56,6 @@ namespace WhiteKnuckleTogether {
             return missing.Count == 0;
         }
 
-        /// <summary>Patches one class at a time so a single broken patch is isolated and its criticality known.</summary>
         private void ApplyPatches() {
             var applied = 0;
             var failed = 0;
@@ -78,7 +73,6 @@ namespace WhiteKnuckleTogether {
                     failed++;
                     if (isCritical)
                         criticalFailed++;
-                    // BepInEx's interpolated-string overloads need C# 10, so messages are formatted up front.
                     Logger.LogError(string.Format("Failed to apply {0}patch {1}: {2}", isCritical ? "critical " : string.Empty, type.Name, e));
                 }
             }

@@ -4,13 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The end of a race on every machine, the losers' included: a card over the screen naming the winner, with every player's
-    /// place. It shows over the game's fade and score screen for <see cref="SHOW_SECONDS"/>, then fades, leaving the score
-    /// screen and its buttons. Built on the race HUD's canvas.
-    /// </summary>
     internal sealed class WKTRaceResults {
-        /// <summary>How long the card stays before it fades.</summary>
         public const float SHOW_SECONDS = 8f;
         private const float c_fade_seconds = 1f;
         private const float c_width = 900f;
@@ -28,10 +22,6 @@ namespace WhiteKnuckleTogether {
             m_shownAt = Time.unscaledTime;
         }
 
-        /// <summary>
-        /// Shows the card under <paramref name="canvas"/>. <paramref name="title"/> is rich text; <paramref name="standings"/>
-        /// lists players by place, with <paramref name="alive"/> marking who was still climbing when it ended.
-        /// </summary>
         public static WKTRaceResults Show(Transform canvas, string title, bool localWon, System.ReadOnlySpan<byte> standings, System.ReadOnlySpan<bool> alive,
                                           byte winner, WKTNetwork network) {
             var root = (RectTransform)new GameObject("WKT Race Results", typeof(RectTransform)).transform;
@@ -61,7 +51,6 @@ namespace WhiteKnuckleTogether {
             for (var i = 0; i < standings.Length; i++) {
                 var id = standings[i];
                 var stillClimbing = alive[i] && id != winner;
-                // Everyone still climbing shares the place after the winner.
                 if (!(stillClimbing && shared))
                     place = i + 1;
                 shared |= stillClimbing;
@@ -76,7 +65,6 @@ namespace WhiteKnuckleTogether {
             return new WKTRaceResults(group);
         }
 
-        /// <summary>Fades the card once its time is up. False once it is gone.</summary>
         public bool Update() {
             if (m_group == null) return false;
             var fade = (Time.unscaledTime - m_shownAt - SHOW_SECONDS) / c_fade_seconds;
@@ -89,7 +77,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>"1st", "2nd", "3rd", "4th"...</summary>
         public static string Ordinal(int place) {
             var lastTwo = place % 100;
             if (lastTwo is >= 11 and <= 13) return place + "th";

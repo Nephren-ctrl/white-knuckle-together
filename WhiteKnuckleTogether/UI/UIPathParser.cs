@@ -1,14 +1,7 @@
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Allocation-free parsing of '/' separated hierarchy paths. Empty segments (leading, trailing or repeated
-    /// separators) are skipped.
-    /// </summary>
     internal static class UIPathParser {
         public const char SEPARATOR = '/';
 
-        /// <summary>
-        /// Reads the next non-empty segment starting at <paramref name="index"/> and advances it past the segment.
-        /// </summary>
         public static bool TryReadSegment(string path, ref int index, out int start, out int length) {
             var pathLength = path.Length;
             while (index < pathLength && path[index] == SEPARATOR)
@@ -28,9 +21,6 @@ namespace WhiteKnuckleTogether {
             return count;
         }
 
-        /// <summary>
-        /// Gets the bounds of the last non-empty segment, which is the name of the object the path points to.
-        /// </summary>
         public static bool TryGetLastSegment(string path, out int start, out int length) {
             var end = path.Length;
             while (end > 0 && path[end - 1] == SEPARATOR)

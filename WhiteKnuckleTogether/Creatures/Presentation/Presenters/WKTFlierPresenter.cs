@@ -4,12 +4,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A flying creature's buzz (<c>flyAudio</c>), which its own ticks fade out when it lands or dies and back in when it flies,
-    /// follows the simulating machine's volume. For fliers steered by <c>DenizenMovement_BasicFlier</c>, the steering values its
-    /// rotors (<c>UT_DenizenFlier_Rotors</c>, which run everywhere) tilt by come along too. Covers drones, bloodbugs and basic
-    /// fliers such as moths.
-    /// </summary>
     internal sealed class WKTFlierPresenter : WKTPuppetPresenterBase {
         private const float c_volume_rate = 3f;
         private static readonly AccessTools.FieldRef<DenizenMovement_BasicFlier, float> s_angleDifference =
@@ -30,7 +24,6 @@ namespace WhiteKnuckleTogether {
 
         private AudioSource? FlyAudio {
             get {
-                // Bloodbugs only find theirs when they start.
                 if (m_flyAudio == null && m_flyAudioField != null)
                     m_flyAudio = m_flyAudioField.GetValue(Entity) as AudioSource;
                 return m_flyAudio;

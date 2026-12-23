@@ -6,7 +6,6 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>A rope that started is synced from now on (see <see cref="WKTRopeSync"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_Rope), "Start")]
     internal sealed class RopeStart_Patch {
         [UsedImplicitly]
@@ -19,7 +18,6 @@ namespace WhiteKnuckleTogether {
         private static void Postfix(ENV_Rope __instance) => WKTWorldSync.Instance?.Ropes.Unregister(__instance);
     }
 
-    /// <summary>A rope another machine simulates shows that machine's state instead of simulating itself.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_Rope), "FixedUpdate")]
     internal sealed class RopeFixedUpdate_Patch {
         private static readonly AccessTools.FieldRef<ENV_Rope, bool> s_jumped = AccessTools.FieldRefAccess<ENV_Rope, bool>("hasJumpedThisFrame");
@@ -28,13 +26,11 @@ namespace WhiteKnuckleTogether {
         private static bool Prefix(ENV_Rope __instance) {
             var sync = WKTWorldSync.Instance;
             if (sync == null || sync.Ropes.BeforeFixedUpdate(__instance)) return true;
-            // The game clears it at the top of FixedUpdate (since v0.70); left set, jumping off would push only the first time.
             s_jumped(__instance) = false;
             return false;
         }
     }
 
-    /// <summary>The local player's push on a rope another machine simulates goes to that machine.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_Rope), nameof(ENV_Rope.AddVelocity))]
     internal sealed class RopeAddVelocity_Patch {
         [UsedImplicitly]
@@ -44,10 +40,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// The local player taking hold of a rope link. It moves the rope's simulation before the game gives the rope its grab
-    /// push, so that push lands where the rope is simulated.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(CL_Handhold_Rope), nameof(CL_Handhold_Rope.Interact))]
     internal sealed class RopeHandholdInteract_Patch {
         [UsedImplicitly]
@@ -68,10 +60,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A puppet rope's end is kinematic and does not move by itself, so the game's grab and jump pushes read its velocity as
-    /// shown instead.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class RopeHandholdVelocity_Patch {
         public static readonly MethodInfo GetLinearVelocity = AccessTools.PropertyGetter(typeof(Rigidbody), nameof(Rigidbody.linearVelocity));
@@ -94,11 +82,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// The local player's shot leaving a rope in a wall (the rope rebar) is shared with everyone (see
-    /// <see cref="WKTPlacedRopeSync"/>): the hit effect it makes is watched for one carrying a rope. Another player's shot
-    /// shown here makes none, since the shooter's placement builds it.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile), "CreateHitEffect")]
     internal sealed class ProjectileCreateHitEffect_Patch {
         private static readonly MethodInfo s_hook = AccessTools.Method(typeof(WKTPlacedRopeSync), nameof(WKTPlacedRopeSync.SpawnHitEffect));

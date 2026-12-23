@@ -5,11 +5,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A swarm flier's members are separate hitboxes that its <c>FixedUpdate</c> keeps around it. On the puppet they follow it
-    /// the same way, from the puppet's own speed, so they are shown and can be hit where the swarm is. Its buzz is a flier's
-    /// (<see cref="WKTFlierPresenter"/>).
-    /// </summary>
     internal sealed class WKTSwarmPresenter : WKTPuppetPresenterBase {
         private const float c_speed_smoothing = 8f;
         private static readonly FieldInfo? s_swarmObjects = AccessTools.Field(typeof(DEN_BasicDenizen_Flier_Swarm), "swarmObjects");
@@ -36,7 +31,6 @@ namespace WhiteKnuckleTogether {
 
         public override void PuppetUpdate(float deltaTime) => m_flier.PuppetUpdate(deltaTime);
 
-        /// <summary>The members' part of <c>DEN_BasicDenizen_Flier_Swarm.FixedUpdate</c>, facing the way the swarm moves.</summary>
         public override void PuppetFixedUpdate(float fixedDeltaTime) {
             if (m_hitboxes == null && !TryFindMembers()) return;
             var swarm = m_swarm;
@@ -54,7 +48,6 @@ namespace WhiteKnuckleTogether {
                 var noise = new Vector3(Mathf.PerlinNoise(time * swarm.swarmNoiseFrequency + i * swarm.swarmNoiseFrequencyOffset + 10.026f, 0f) - 0.5f,
                     Mathf.PerlinNoise(time * swarm.swarmNoiseFrequency + i * swarm.swarmNoiseFrequencyOffset + 600f + 10.026f, 0f) - 0.5f,
                     Mathf.PerlinNoise(time * swarm.swarmNoiseFrequency + i * swarm.swarmNoiseFrequencyOffset + 1500f + 10.026f, 0f) - 0.5f) * swarm.swarmNoiseIntensity;
-                // Each member's follow amount is its index, as the swarm sets it when it starts.
                 var follow = swarm.transform.InverseTransformVector(m_velocity * i * swarm.swarmFollowRate) + noise;
                 m_velocities[i] = Vector3.Lerp(m_velocities[i], follow, deltaTime);
                 m_expands[i] = Mathf.Lerp(m_expands[i], speed * 0.1f + 1f + Mathf.Sin(time + i * 0.2f) * 0.25f, deltaTime);
@@ -65,7 +58,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Reads the members the swarm made when it started. Reflection, once per swarm.</summary>
         private bool TryFindMembers() {
             if (s_swarmObjects?.GetValue(m_swarm) is not IList { Count: > 0 } members) return false;
             var memberType = members[0]?.GetType();

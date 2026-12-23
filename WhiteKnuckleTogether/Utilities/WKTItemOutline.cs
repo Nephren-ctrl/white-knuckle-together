@@ -2,16 +2,11 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The game's item outline: one of an item mesh's materials (usually its second, <c>MAT_Outline</c>) drawn with the outline
-    /// shader, tinted by the shader's <c>_Color</c>. A renderer can also be all outline.
-    /// </summary>
     internal static class WKTItemOutline {
         private const string c_outline_shader = "Dark Machine/SHDR_Outline";
         private static readonly int s_colorId = Shader.PropertyToID("_Color");
         private static readonly List<Material> s_materials = new();
 
-        /// <summary>The outline's color, opaque. False if <paramref name="renderer"/> draws no outline or has no color.</summary>
         public static bool TryGetColor(Renderer? renderer, out Color color) {
             color = default;
             if (FindSlot(renderer, out var material) < 0 || !material!.HasProperty(s_colorId)) return false;
@@ -20,10 +15,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>
-        /// Hides the outlines of an item copy's renderers, adding each to <paramref name="parts"/> so they can be shown again
-        /// (see <see cref="WKTOutlinePart.Show"/>). Allocates, so call it when the copy is made.
-        /// </summary>
         public static void HideOutlines(GameObject root, List<WKTOutlinePart> parts) {
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true)) {
                 var slot = FindSlot(renderer, out _);
@@ -44,7 +35,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The index of the outline among <paramref name="renderer"/>'s materials, or -1.</summary>
         private static int FindSlot(Renderer? renderer, out Material? material) {
             material = null;
             if (renderer == null) return -1;
@@ -64,10 +54,8 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>An outline hidden by <see cref="WKTItemOutline.HideOutlines"/>.</summary>
     internal readonly struct WKTOutlinePart {
         private readonly Renderer m_renderer;
-        /// <summary>The renderer's materials with and without the outline; null when the renderer is all outline.</summary>
         private readonly Material[]? m_with;
         private readonly Material[]? m_without;
 

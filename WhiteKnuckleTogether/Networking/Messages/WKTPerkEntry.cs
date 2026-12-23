@@ -1,5 +1,4 @@
 namespace WhiteKnuckleTogether {
-    /// <summary>One perk a player has, and how many times it is stacked.</summary>
     internal readonly struct WKTPerkEntry {
         public string Id { get; }
         public int Stack { get; }

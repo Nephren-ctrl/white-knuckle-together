@@ -1,5 +1,4 @@
 namespace WhiteKnuckleTogether {
-    /// <summary>Collects captured samples arriving in pieces of any size into whole Opus frames.</summary>
     internal sealed class WKTVoiceFrameBuffer {
         private readonly float[] m_samples;
         private int m_count;
@@ -8,7 +7,6 @@ namespace WhiteKnuckleTogether {
 
         public WKTVoiceFrameBuffer(int capacity) => m_samples = new float[capacity];
 
-        /// <summary>Adds samples. Past the capacity the oldest are dropped, which only happens if frames are not read for a while.</summary>
         public void Write(float[] source, int offset, int count) {
             if (count > m_samples.Length) {
                 offset += count - m_samples.Length;
@@ -23,7 +21,6 @@ namespace WhiteKnuckleTogether {
             m_count += count;
         }
 
-        /// <summary>Takes the oldest whole frame of <see cref="WKTVoiceConsts.FRAME_SAMPLES"/> into <paramref name="frame"/>, if there is one.</summary>
         public bool TryReadFrame(float[] frame) {
             const int frame_samples = WKTVoiceConsts.FRAME_SAMPLES;
             if (m_count < frame_samples) return false;

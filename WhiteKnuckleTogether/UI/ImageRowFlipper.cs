@@ -1,10 +1,6 @@
 using System;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Allocation-free vertical flipping of tightly packed pixel buffers. Steam delivers images top row first while
-    /// Unity textures expect the bottom row first.
-    /// </summary>
     internal static class ImageRowFlipper {
         public static int GetByteCount(int width, int height, int bytesPerPixel) {
             if (width <= 0)
@@ -16,10 +12,6 @@ namespace WhiteKnuckleTogether {
             return checked(width * height * bytesPerPixel);
         }
 
-        /// <summary>
-        /// Copies <paramref name="source"/> into <paramref name="destination"/> with the row order reversed. The
-        /// buffers must not overlap.
-        /// </summary>
         public static void FlipRows(ReadOnlySpan<byte> source, Span<byte> destination, int width, int height, int bytesPerPixel) {
             var byteCount = GetByteCount(width, height, bytesPerPixel);
             if (source.Length < byteCount)

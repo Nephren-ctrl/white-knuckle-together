@@ -3,7 +3,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Building blocks for interface the mod builds in code.</summary>
     internal static class WKTUIBuild {
         private static readonly Color s_fallbackBackground = new(0f, 0f, 0f, 0.35f);
 
@@ -13,7 +12,6 @@ namespace WhiteKnuckleTogether {
             return rect;
         }
 
-        /// <summary>Makes <paramref name="target"/> look like <paramref name="style"/>, or a dark tint without one.</summary>
         public static void CopyBackground(Image target, Image? style) {
             if (style == null) {
                 target.color = s_fallbackBackground;
@@ -25,10 +23,6 @@ namespace WhiteKnuckleTogether {
             target.pixelsPerUnitMultiplier = style.pixelsPerUnitMultiplier;
         }
 
-        /// <summary>
-        /// A one line text in the game's font, cut short with an ellipsis. Rich text is off: these texts show what players
-        /// wrote, which must not be able to restyle them.
-        /// </summary>
         public static TMP_Text CreateText(string objectName, Transform parent, float fontSize, Color color, HorizontalAlignmentOptions alignment) {
             var text = CreateRect(objectName, parent).gameObject.AddComponent<TextMeshProUGUI>();
             WKTGameFont.Adopt(text);

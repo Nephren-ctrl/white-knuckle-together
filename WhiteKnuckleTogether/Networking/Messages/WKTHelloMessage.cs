@@ -1,7 +1,6 @@
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>The first message a client sends after connecting. The server validates it before admitting the player.</summary>
     public readonly struct WKTHelloMessage {
         public ushort ProtocolVersion { get; }
         public string GameVersion { get; }
@@ -19,7 +18,6 @@ namespace WhiteKnuckleTogether {
             writer.Put(ModVersion, WKTNetworkConsts.MAX_VERSION_LENGTH);
         }
 
-        /// <summary>Reads the payload after the message id. Returns false on truncated or invalid data instead of throwing.</summary>
         public static bool TryRead(NetDataReader reader, out WKTHelloMessage message) {
             message = default;
             if (!reader.TryGetUShort(out var protocolVersion)) return false;

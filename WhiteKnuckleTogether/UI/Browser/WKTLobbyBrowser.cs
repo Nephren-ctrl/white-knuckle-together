@@ -8,15 +8,8 @@ using UnityEngine.UI;
 using Lobby = Steamworks.Data.Lobby;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The multiplayer menu's Join tab: the public lobbies of this mod, from Steam's lobby list. Lobbies that cannot be joined
-    /// (another version, a run under way, full) are listed too, greyed out with the reason. Refreshes whenever the tab is
-    /// shown, and on its Refresh button. A join code lobby is not listed, but is found by typing its code into the header.
-    /// </summary>
     internal sealed class WKTLobbyBrowser : MonoBehaviour {
-        /// <summary>Steam returns at most 50 lobbies per request.</summary>
         private const int c_max_results = 50;
-        // Sizes are in the menu canvas's units (1280 by 720).
         private const float c_header_height = 40f;
         private const float c_list_top_gap = 6f;
         private const float c_refresh_width = 130f;
@@ -28,7 +21,6 @@ namespace WhiteKnuckleTogether {
         private const float c_fallback_title_font_size = 22f;
         private const float c_row_spacing = 6f;
         private const float c_scrollbar_width = 12f;
-        /// <summary>How far one notch of the mouse wheel scrolls the list.</summary>
         private const float c_wheel_step = 40f;
         private static readonly Comparison<WKTLobbyListing> s_compare = WKTLobbyListing.Compare;
         private static readonly Color s_statusColor = new(0.7f, 0.7f, 0.7f, 1f);
@@ -42,7 +34,6 @@ namespace WhiteKnuckleTogether {
         [SerializeField] private Button? m_refresh;
         [SerializeField] private TMP_InputField? m_codeInput;
         [SerializeField] private Button? m_joinCode;
-        /// <summary>The lobby a join code found, reused from search to search.</summary>
         private readonly WKTLobbyListing m_codeListing = new();
         private Camera? m_eventCamera;
         private bool m_isRefreshing;
@@ -55,7 +46,6 @@ namespace WhiteKnuckleTogether {
                 m_refresh.onClick.AddListener(Refresh);
             if (m_joinCode != null)
                 m_joinCode.onClick.AddListener(JoinByCode);
-            // Enter in the code field joins too.
             if (m_codeInput != null)
                 m_codeInput.onSubmit.AddListener(OnCodeSubmitted);
         }
@@ -70,7 +60,6 @@ namespace WhiteKnuckleTogether {
                 m_eventCamera = canvas.rootCanvas.worldCamera;
         }
 
-        /// <summary>Join buttons wait while a join is waiting for Steam, so one click cannot start two.</summary>
         [UsedImplicitly]
         private void Update() {
             ScrollWithWheel();
@@ -83,10 +72,6 @@ namespace WhiteKnuckleTogether {
                 m_joinCode.interactable = !joining;
         }
 
-        /// <summary>
-        /// The game's UI input module does not pass the mouse wheel on to scroll views, so the list scrolls itself while the
-        /// pointer is over it.
-        /// </summary>
         private void ScrollWithWheel() {
             var wheel = Input.mouseScrollDelta.y;
             if (wheel == 0f || m_scroll == null || m_content == null || m_scroll.viewport == null) return;
@@ -96,10 +81,6 @@ namespace WhiteKnuckleTogether {
             m_scroll.verticalNormalizedPosition = Mathf.Clamp01(m_scroll.verticalNormalizedPosition + wheel * c_wheel_step / hidden);
         }
 
-        /// <summary>
-        /// Builds the browser into <paramref name="tab"/>: a header with the status and a Refresh button, over a scrolling list.
-        /// The templates and styles come from the game's own interface; any that are missing fall back to plain ones.
-        /// </summary>
         public static WKTLobbyBrowser Create(RectTransform tab, GameObject? buttonFab, GameObject? inputFab, Scrollbar? scrollbarTemplate,
             Image? backgroundStyle, TMP_Text? titleStyle) {
             var browser = tab.gameObject.AddComponent<WKTLobbyBrowser>();
@@ -110,7 +91,6 @@ namespace WhiteKnuckleTogether {
             panel.offsetMax = Vector2.zero;
             CreateHeader(browser, panel, buttonFab, inputFab, titleStyle);
             CreateList(browser, panel, scrollbarTemplate, backgroundStyle);
-            // Rows are cloned from a template kept under an inactive holder, so the template itself never wakes up.
             var templates = WKTUIBuild.CreateRect("Templates", panel);
             templates.gameObject.SetActive(false);
             browser.m_rowTemplate = WKTLobbyBrowserRow.CreateTemplate(templates, buttonFab);
@@ -146,7 +126,6 @@ namespace WhiteKnuckleTogether {
             statusRect.offsetMin = new Vector2(c_status_left, 0f);
             statusRect.offsetMax = new Vector2(-(c_refresh_width + c_join_code_width + c_code_input_width + c_row_spacing * 3f), 0f);
             browser.m_status = status;
-            // From the right: Refresh, then the join code field and its Join button.
             browser.m_refresh = CreateHeaderButton(header, buttonFab, "Refresh", c_refresh_width, 0f);
             var right = c_refresh_width + c_row_spacing;
             browser.m_joinCode = CreateHeaderButton(header, buttonFab, "Join", c_join_code_width, right);
@@ -164,7 +143,6 @@ namespace WhiteKnuckleTogether {
             browser.m_codeInput = input;
         }
 
-        /// <summary>A button of the header, <paramref name="width"/> wide, ending <paramref name="right"/> from the header's right end.</summary>
         private static Button? CreateHeaderButton(RectTransform header, GameObject? buttonFab, string label, float width, float right) {
             if (buttonFab == null) return null;
             var button = Instantiate(buttonFab, header, false);
@@ -194,7 +172,6 @@ namespace WhiteKnuckleTogether {
             scroll.horizontal = false;
             scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
-            // The wheel is handled by ScrollWithWheel, so a module that does pass it on cannot scroll twice.
             scroll.scrollSensitivity = 0f;
             var viewport = WKTUIBuild.CreateRect("Viewport", list);
             viewport.anchorMin = Vector2.zero;
@@ -202,7 +179,6 @@ namespace WhiteKnuckleTogether {
             viewport.offsetMin = Vector2.zero;
             viewport.offsetMax = new Vector2(-c_scrollbar_width, 0f);
             viewport.gameObject.AddComponent<RectMask2D>();
-            // Catches the scroll wheel between and below the rows.
             viewport.gameObject.AddComponent<Image>().color = Color.clear;
             var content = WKTUIBuild.CreateRect("Content", viewport);
             content.anchorMin = new Vector2(0f, 1f);
@@ -240,7 +216,6 @@ namespace WhiteKnuckleTogether {
             browser.m_scroll = scroll;
         }
 
-        /// <summary>Asks Steam for the public lobbies again. Ignored while a request is under way.</summary>
         public async void Refresh() {
             if (m_isRefreshing) return;
             m_isRefreshing = true;
@@ -261,7 +236,6 @@ namespace WhiteKnuckleTogether {
                 WKT.Instance.Logger.LogError($"Failed to list public lobbies: {e}");
                 failed = true;
             }
-            // The menu may have gone away while Steam answered.
             if (this == null) return;
             m_isRefreshing = false;
             if (m_refresh != null)
@@ -280,7 +254,6 @@ namespace WhiteKnuckleTogether {
             });
         }
 
-        /// <summary>Joins the lobby of <paramref name="listing"/> if it can be joined.</summary>
         public void Join(WKTLobbyListing listing) {
             if (listing.Status != WKTLobbyListingStatus.Joinable) return;
             WKT.Instance.Logger.LogInfo($"Joining \"{listing.Name}\" from the lobby browser.");
@@ -289,7 +262,6 @@ namespace WhiteKnuckleTogether {
 
         private void OnCodeSubmitted(string _) => JoinByCode();
 
-        /// <summary>Finds the lobby with the code typed into the code field, and joins it if it can be joined.</summary>
         private async void JoinByCode() {
             if (m_isFindingCode || m_codeInput == null) return;
             if (!WKTLobbyData.TryParseJoinCode(m_codeInput.text, out var code)) {
@@ -307,7 +279,6 @@ namespace WhiteKnuckleTogether {
                 WKT.Instance.Logger.LogError($"Failed to look for join code {code}: {e}");
                 failed = true;
             }
-            // The menu may have gone away while Steam answered.
             if (this == null) return;
             m_isFindingCode = false;
             if (failed) {
@@ -346,7 +317,6 @@ namespace WhiteKnuckleTogether {
             m_listings.Sort(s_compare);
         }
 
-        /// <summary>Shows a row per listing, reusing the rows already made, and scrolls back to the top.</summary>
         private void ShowListings() {
             if (m_content == null || m_rowTemplate == null) return;
             var config = WKTPlugin.ModConfig;

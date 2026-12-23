@@ -3,10 +3,6 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// In a multiplayer lobby, only trinkets every player has unlocked can be picked; the rest show locked. During a run the
-    /// shared progression already decides (see <see cref="ProgressionUnlockCheckUnlock_Patch"/>).
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.ProgressionOverride), HarmonyPatch(typeof(Trinket), nameof(Trinket.IsUnlocked))]
     internal sealed class TrinketIsUnlocked_Patch {
         [UsedImplicitly]
@@ -18,13 +14,8 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A multiplayer run starts each player with their own picks, cut down to what is available and affordable (see
-    /// <see cref="WKTTrinkets.GetRunTrinkets"/>), without touching the saved picks.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.ProgressionOverride), HarmonyPatch(typeof(M_Gamemode), nameof(M_Gamemode.StartFreshGamemode))]
     internal sealed class StartFreshGamemodeTrinkets_Patch {
-        /// <summary>The picks to hand out while the run's trinkets are being given, or null.</summary>
         public static List<string>? RunTrinkets { get; private set; }
 
         [UsedImplicitly]
@@ -46,7 +37,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>While a multiplayer run hands out its trinkets, the save's picks read as the run's (see above).</summary>
     [WKTCriticalPatch(WKTPatchCategory.ProgressionOverride), HarmonyPatch(typeof(StatManager.SaveData), nameof(StatManager.SaveData.GetGamemodeTrinkets))]
     internal sealed class GetGamemodeTrinkets_Patch {
         [UsedImplicitly]

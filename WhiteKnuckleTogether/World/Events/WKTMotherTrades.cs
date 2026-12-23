@@ -7,26 +7,11 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Giving items to Mother in a shared world. She is the host's, so the host runs every trade:
-    /// <list type="bullet">
-    /// <item>She holds out her hand for anyone near her with an item, as she does for the host.</item>
-    /// <item>A client handing her an item gives it up from their own hand; the host makes it in her hand and she takes it,
-    /// looks it over and keeps it (grubs) or hands it back, as everyone sees.</item>
-    /// <item>What a trade earns goes to the player who gave: a perk, the flags it sets (such as a sacrificed grub, which
-    /// her judgement counts), and the few seconds she keeps grubs from being eaten. The host's own perks never decide
-    /// another player's trade.</item>
-    /// <item>Everyone hears what she says about it.</item>
-    /// </list>
-    /// Lives next to <see cref="WKTRunController"/>; does nothing outside a shared world.
-    /// </summary>
     internal sealed class WKTMotherTrades : MonoBehaviour {
         public const float OFFER_DISTANCE = 4f;
-        /// <summary>The host's allowance over <see cref="OFFER_DISTANCE"/> for a giver it sees a little behind.</summary>
         public const float ACCEPT_DISTANCE = 6f;
         private const byte c_nobody = byte.MaxValue;
 
-        /// <summary>The bindings that decide whether, and what, Mother or a Rho altar trades: the trader's, not the host's.</summary>
         private static readonly string[] s_tradeBindings = { "Perk_Binding_NoShops", "Perk_Binding_NoPerks", "Perk_Binding_PitonsAndBeans" };
         private static readonly int s_extendHand = Animator.StringToHash("ExtendHand");
         private static readonly AccessTools.FieldRef<DEN_Mother, bool> s_trading = AccessTools.FieldRefAccess<DEN_Mother, bool>("trading");
@@ -34,12 +19,9 @@ namespace WhiteKnuckleTogether {
         private static WKTMotherTrades? s_instance;
         private readonly List<string> m_itemData = new();
         private WKTNetwork m_network = null!;
-        /// <summary>Host only: the Mother with an item from a trade in her hand, whose lines everyone hears.</summary>
         private DEN_Mother? m_tradingMother;
-        /// <summary>Host only: the player whose trade is being worked out right now, while <see cref="DEN_Mother.GrabItem"/> runs.</summary>
         private byte m_trader = c_nobody;
 
-        /// <summary>A remote player's trade is being worked out: what it earns is theirs.</summary>
         public static bool IsRemoteTrade => s_instance != null && s_instance.m_trader != c_nobody;
 
         [UsedImplicitly]
@@ -72,10 +54,6 @@ namespace WhiteKnuckleTogether {
 
         #region Offering
 
-        /// <summary>
-        /// Host only, after Mother's own update: she holds out her hand for a remote player near her with an item too. The
-        /// game only looks at the host's player.
-        /// </summary>
         public static void AfterMotherUpdate(DEN_Mother mother) {
             var trades = s_instance;
             if (trades == null || trades.m_network.Mode != NetworkMode.Host || !trades.m_network.Session.IsSyncedWorld) return;
@@ -97,7 +75,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>Client only: Mother's own update does not run on a client, so her hand opens to the local player here.</summary>
         private static void UpdateClientOffer(DEN_Mother mother) {
             var player = ENT_Player.playerObject;
             if (player == null || mother.itemInteractor == null || mother.tradeSpot == null) return;
@@ -115,10 +92,6 @@ namespace WhiteKnuckleTogether {
 
         #region Handing over
 
-        /// <summary>
-        /// Client only, in place of the game's hand-in to Mother: the item leaves the local hand and goes to the host, who puts
-        /// it in her hand. False when the hand-in was taken over.
-        /// </summary>
         public static bool BeforeInteract(UT_ItemInteractor interactor, Clickable.InteractionInfo info) {
             var trades = s_instance;
             var mother = DEN_Mother.instance;
@@ -138,14 +111,12 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>Host only: a client gave Mother an item.</summary>
         private void OnTrade(WKTPlayer sender, NetDataReader reader) {
             if (m_network.Mode != NetworkMode.Host || sender.IsHost || !reader.TryGetUShort(out var handle) ||
                 !WKTReaderUtility.TryGetBoundedString(reader, WKTWire.MAX_ID_LENGTH, out var prefabName) || !TryReadData(reader, m_itemData)) return;
             var sync = WKTWorldSync.Instance;
             if (sync == null || !sync.TryGetIdentity(handle, out var identity) || identity!.Entity is not DEN_Mother mother) return;
             if (!CanAccept(mother, sender.Id)) {
-                // Mother is busy with someone else's item: it lands at her feet for anyone to pick up, never lost.
                 Spawn(prefabName, mother.tradeSpot.position, null);
                 return;
             }
@@ -164,7 +135,6 @@ namespace WhiteKnuckleTogether {
             !mother.focused && mother.canTrade && !s_trading(mother) && s_heldItem(mother) == null &&
             WKTPlayerPositions.TryGetRemotePosition(giver, out var position) && Vector3.Distance(mother.tradeSpot.position, position) < ACCEPT_DISTANCE;
 
-        /// <summary>Host only: makes the item, placed the way her hand would take it, or at <paramref name="position"/> without one.</summary>
         private Item? Spawn(string prefabName, Vector3 position, UT_ItemInteractor? placer) {
             Item_Object? prefab;
             try {
@@ -197,10 +167,6 @@ namespace WhiteKnuckleTogether {
 
         #region Rewards
 
-        /// <summary>
-        /// Host only: until <see cref="EndReward"/>, what the game gives the local player goes to <paramref name="playerId"/>, as
-        /// for their trade with Mother (used by <see cref="WKTRhoAltars"/>). Nothing changes when that is the host's own player.
-        /// </summary>
         public static void BeginReward(byte playerId) {
             if (s_instance != null && s_instance.m_network.Mode == NetworkMode.Host && playerId != s_instance.m_network.LocalPlayer?.Id)
                 s_instance.m_trader = playerId;
@@ -211,7 +177,6 @@ namespace WhiteKnuckleTogether {
                 s_instance.m_trader = c_nobody;
         }
 
-        /// <summary>Host only, while a remote player's trade is worked out: their reward perk goes to them.</summary>
         public static bool BeforeAddPerk(Perk perk) {
             var trades = s_instance;
             if (trades == null || trades.m_trader == c_nobody || perk == null || string.IsNullOrEmpty(perk.id)) return true;
@@ -219,18 +184,12 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>
-        /// Host only, while a remote player's trade is worked out: the flags it sets are set for them too. A flag holding data,
-        /// such as an altar's trade count (<c>altar-&lt;useFlag&gt;</c>, which the altar's Start parses), stays the host's: the
-        /// reward carries no data.
-        /// </summary>
         public static void OnFlagSet(string flag, bool state, string? data) {
             var trades = s_instance;
             if (trades != null && trades.m_trader != c_nobody && state && !string.IsNullOrEmpty(flag) && string.IsNullOrEmpty(data))
                 trades.SendReward(WKTMotherRewardKind.Flag, flag);
         }
 
-        /// <summary>Host only, while a remote player's trade is worked out: whether the giver has a trade binding, not the host.</summary>
         public static bool TryGetTraderPerk(string perkId, out bool has) {
             var trades = s_instance;
             has = false;
@@ -247,7 +206,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToPlayer(player, writer, SendType.Reliable);
         }
 
-        /// <summary>Client only: what the local player's trade earned.</summary>
         private void OnReward(WKTPlayer sender, NetDataReader reader) {
             if (!sender.IsHost || m_network.Mode == NetworkMode.Host || !reader.TryGetByte(out var kind) ||
                 !WKTReaderUtility.TryGetBoundedString(reader, WKTWire.MAX_ID_LENGTH, out var value) || value.Length == 0) return;
@@ -284,28 +242,20 @@ namespace WhiteKnuckleTogether {
 
         #region Lines and held items
 
-        /// <summary>Host only: whether <paramref name="mother"/> is busy with a trade, so everyone hears what she says.</summary>
         public static bool IsTrading(DEN_Mother mother) => s_instance != null && s_instance.m_tradingMother == mother;
 
-        /// <summary>Host only: Mother is taking an item from someone.</summary>
         public static void OnGrabbed(DEN_Mother mother) {
             if (s_instance != null)
                 s_instance.m_tradingMother = mother;
-            // Grubs cannot be eaten for a moment after giving one; the giver is where that matters.
             if (s_instance != null && s_instance.m_trader != c_nobody)
                 s_instance.SendReward(WKTMotherRewardKind.Given, "1");
         }
 
-        /// <summary>Host only: Mother's hand is empty again.</summary>
         public static void OnReleased(DEN_Mother mother) {
             if (s_instance != null && s_instance.m_tradingMother == mother && s_heldItem(mother) == null)
                 s_instance.m_tradingMother = null;
         }
 
-        /// <summary>
-        /// Host only: a client taking the item out of her hand removes the host's copy without the game's pickup, which is
-        /// what frees her for the next trade. Done here instead.
-        /// </summary>
         private static void WatchHeldItem(DEN_Mother mother) {
             if (!s_trading(mother)) return;
             var held = s_heldItem(mother);

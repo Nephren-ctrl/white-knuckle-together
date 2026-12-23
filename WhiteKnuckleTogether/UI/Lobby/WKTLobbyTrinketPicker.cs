@@ -2,10 +2,6 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Sets up the multiplayer lobby's trinket picker whenever it is shown, as the vanilla panel's open event does, and
-    /// refreshes it when the trinkets everyone has unlocked change (see <see cref="WKTTrinkets"/>).
-    /// </summary>
     internal sealed class WKTLobbyTrinketPicker : MonoBehaviour {
         private UI_TrinketPicker m_picker = null!;
         private bool m_initialized;
@@ -16,7 +12,6 @@ namespace WhiteKnuckleTogether {
             WKT.Instance.Network.OnLobbyTrinketsChanged += OnTrinketsChanged;
         }
 
-        /// <summary>After the picker's own OnEnable, which this component was added after.</summary>
         [UsedImplicitly]
         private void OnEnable() {
             try {

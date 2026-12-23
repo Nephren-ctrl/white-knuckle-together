@@ -6,11 +6,9 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Save disks by tier, from their prefab names (<c>Item_Floppy_T1</c>, <c>Item_Floppy_T2_01</c>, ...). Pure, so it can be tested without Unity.</summary>
     internal static class WKTDiskTiers {
         private const string c_prefix = "Item_Floppy_T";
 
-        /// <summary>The disk's tier, 1 to 9, or 0 for anything that is not a tiered save disk.</summary>
         public static int TierOf(string? prefabName) {
             if (prefabName == null || prefabName.Length <= c_prefix.Length || !prefabName.StartsWith(c_prefix, StringComparison.Ordinal)) return 0;
             var digit = prefabName[c_prefix.Length];
@@ -19,22 +17,12 @@ namespace WhiteKnuckleTogether {
             return digit - '0';
         }
 
-        /// <summary>The plain disk one tier below, or null for a tier 1 disk, which is used up.</summary>
         public static string? LowerOf(int tier) => tier > 1 ? c_prefix + (tier - 1) : null;
     }
 
-    /// <summary>
-    /// Save disks revive the dead in a multiplayer run. Slotting a tiered disk into a computer's floppy reader brings every dead
-    /// player back next to whoever slotted it, instead of the game's disk program. The disk goes down a tier: a tier 1 disk is
-    /// used up, a higher one comes back to the slotter's bag one tier lower. Revived players come back with full health and
-    /// grip, without their buffs, keeping their perks and the items the game's own disk revive keeps (see <see cref="KeepOnlyKeptItems"/>). The host
-    /// picks free spots for them.
-    /// </summary>
     internal sealed class WKTDiskRevives : MonoBehaviour {
-        /// <summary>Items with this tag survive a disk revive (the game's artifacts among them).</summary>
         private const string c_save_with_disk_tag = "savewithdisk";
         private const string c_hammer_tag = "hammer";
-        /// <summary>The perk that keeps a player's whole bag through a disk revive.</summary>
         private const string c_keep_inventory_perk = "Perk_AnomalousBonds";
         private const float c_spot_radius = 1.6f;
         private const int c_spot_candidates = 12;
@@ -63,10 +51,6 @@ namespace WhiteKnuckleTogether {
             m_network.Messages.Unregister(WKTMessageId.Revive);
         }
 
-        /// <summary>
-        /// A disk is being slotted into a floppy reader here. False skips the game's own disk handling: a tiered disk revives
-        /// the dead instead. With nobody to revive, the disk stays where the game put it, by the reader.
-        /// </summary>
         public bool BeforeInsert(OS_FloppyReader reader, ENT_Player player, Item floppy) {
             var tier = WKTDiskTiers.TierOf(floppy.prefabName);
             if (tier == 0) return true;
@@ -121,7 +105,6 @@ namespace WhiteKnuckleTogether {
             ReviveAround(position);
         }
 
-        /// <summary>Host only: brings every dead player back at a free spot around <paramref name="wirePosition"/>.</summary>
         private void ReviveAround(Vector3 wirePosition) {
             var sync = WKTPlayerDeaths.Sync;
             if (sync == null) return;
@@ -141,7 +124,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The next free standing spot around <paramref name="center"/>, on a ring, falling back to the center itself.</summary>
         private Vector3 FindSpot(Vector3 center, ref int next) {
             for (; next < c_spot_candidates; next++) {
                 var angle = next * (360f / c_spot_candidates) * Mathf.Deg2Rad;
@@ -163,7 +145,6 @@ namespace WhiteKnuckleTogether {
                 ReviveLocal(WKTWorldOffset.FromWire(position, WKTWorldOffset.Get()), yaw);
         }
 
-        /// <summary>Brings the local player back where the host put them.</summary>
         private static void ReviveLocal(Vector3 position, float yaw) {
             var player = ENT_Player.playerObject;
             var sync = WKTPlayerDeaths.Sync;
@@ -177,11 +158,6 @@ namespace WhiteKnuckleTogether {
             WKT.Instance.Logger.LogInfo("Revived by a disk.");
         }
 
-        /// <summary>
-        /// What the player keeps, exactly as the game's own disk revive decides (<c>CL_SaveManager.SaveState.LoadSave</c> for a
-        /// disk save): bag and pouch items tagged "savewithdisk" (everything with the Anomalous Bonds perk, lost disks turned
-        /// into lost floppies), a hammer if they have none, and nothing in their hands.
-        /// </summary>
         private static void KeepOnlyKeptItems(ENT_Player player) {
             const CL_SaveManager.SaveState.SaveType disk = CL_SaveManager.SaveState.SaveType.disk;
             var data = new ENT_Player.SaveData();

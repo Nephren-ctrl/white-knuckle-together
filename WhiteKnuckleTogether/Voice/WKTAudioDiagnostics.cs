@@ -4,14 +4,6 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Logs what the game's audio is actually doing during a multiplayer run, for reports of missing or broken sound: the
-    /// master output (peak and DC offset, reverb included), the mix at the listener's filters (peak and any samples that are
-    /// not numbers; reverb zones are added after it), whether the audio thread is still running, the
-    /// listeners, how many sources play against Unity's voice limit, the time scale and mixer, and each incoming voice's
-    /// packets, decoding and buffer. Every <see cref="c_early_interval"/> seconds for the first <see cref="c_early_seconds"/>
-    /// of a run, then every <see cref="c_late_interval"/>.
-    /// </summary>
     internal sealed class WKTAudioDiagnostics {
         private const float c_early_interval = 2f;
         private const float c_early_seconds = 60f;
@@ -24,7 +16,6 @@ namespace WhiteKnuckleTogether {
         private double m_lastDspTime;
         private AudioListener? m_tapped;
 
-        /// <summary>Call every frame.</summary>
         public void Update(bool inRun, WKTVoiceSpeaker?[] speakers) {
             var now = Time.unscaledTime;
             if (!inRun) {
@@ -98,14 +89,12 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Measures the final mix on the listener, on the audio thread. Never changes it.</summary>
     internal sealed class WKTAudioTap : MonoBehaviour {
         private static float s_peak;
         private static int s_nonFinite;
         private static int s_callbacks;
         private static readonly object s_lock = new();
 
-        /// <summary>The mix's peak and non-finite samples since the last call, and how many audio callbacks that was.</summary>
         public static void Take(out float peak, out int nonFinite, out int callbacks) {
             lock (s_lock) {
                 peak = s_peak;
@@ -127,7 +116,6 @@ namespace WhiteKnuckleTogether {
                 else if (Mathf.Abs(sample) > peak)
                     peak = Mathf.Abs(sample);
             }
-            // Uncontended except for one log every few seconds.
             lock (s_lock) {
                 if (peak > s_peak)
                     s_peak = peak;

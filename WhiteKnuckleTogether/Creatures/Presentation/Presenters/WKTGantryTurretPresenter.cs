@@ -2,11 +2,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A gantry turret's eyes, which its Update swivels to random angles while it has a target (DOTween's
-    /// <c>DOLocalRotate</c>), swivel the same way on puppets while the simulating machine says it has one. Its turret segments
-    /// are shown as for any other basic denizen (see <see cref="WKTTurretSegmentsPresenter"/>).
-    /// </summary>
     internal sealed class WKTGantryTurretPresenter : WKTPuppetPresenterBase {
         private readonly DEN_GantryTurret m_gantry;
         private readonly WKTTurretSegmentsPresenter m_segments;
@@ -35,7 +30,6 @@ namespace WhiteKnuckleTogether {
                 if (eye == null) continue;
                 ref var turn = ref m_turns[i];
                 if (turn.Left <= 0f) {
-                    // A turn under way finishes, as the game's tween does; a new one starts only while it has a target.
                     if (!m_hasTarget) continue;
                     turn = new EyeTurn(eye.localRotation, Quaternion.Euler(0f, 0f, Random.Range(-90, 90)), Random.Range(0.5f, 1.5f));
                 }

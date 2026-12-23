@@ -2,10 +2,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A player let go of a world object they held with every hand. Client to host, reliable. It carries the object's motion
-    /// on the releasing player's screen, so a throw carries on wherever the object is simulated next. World-offset-corrected.
-    /// </summary>
     public readonly struct WKTEntityRelease {
         public const int SIZE = sizeof(ushort) + WKTWire.VECTOR3_SIZE * 3 + WKTWire.QUATERNION_SIZE;
 
@@ -29,7 +25,6 @@ namespace WhiteKnuckleTogether {
             WKTWire.Put(writer, AngularVelocity);
         }
 
-        /// <summary>Fails on truncation, handle 0, bad poses and speeds over <see cref="WKTWire.MAX_SPEED"/>.</summary>
         public static bool TryRead(NetDataReader reader, out WKTEntityRelease value) {
             value = default;
             if (!reader.TryGetUShort(out var handle) || handle == 0) return false;

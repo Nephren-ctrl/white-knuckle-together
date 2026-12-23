@@ -3,7 +3,6 @@ using TMPro;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Names the lobbies the local player hosts, as the lobby browser shows them. Left empty, they are named after the player.</summary>
     internal sealed class LocalLobbyNameInput : MonoBehaviour {
         private TMP_InputField? m_field;
 

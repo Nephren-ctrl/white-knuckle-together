@@ -1,10 +1,6 @@
 using System;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The distinct players holding one object, by player id. Holds up to <see cref="WKTLobbyConsts.MAX_PLAYERS"/>, the most
-    /// players a lobby has. A value type with no heap storage, so a table of them never allocates.
-    /// </summary>
     internal struct WKTGrabberSet {
         public const int CAPACITY = WKTLobbyConsts.MAX_PLAYERS;
         private uint m_ids;
@@ -20,7 +16,6 @@ namespace WhiteKnuckleTogether {
 
         public bool Contains(byte playerId) => IndexOf(playerId) >= 0;
 
-        /// <summary>False if the player already holds it or the set is full.</summary>
         public bool Add(byte playerId) {
             if (Count >= CAPACITY || Contains(playerId)) return false;
             m_ids |= (uint)playerId << (Count * 8);
@@ -28,7 +23,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>False if the player did not hold it. Keeps the order of the others.</summary>
         public bool Remove(byte playerId) {
             var index = IndexOf(playerId);
             if (index < 0) return false;

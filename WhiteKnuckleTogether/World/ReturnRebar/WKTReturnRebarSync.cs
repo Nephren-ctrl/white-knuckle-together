@@ -7,28 +7,11 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Thrown return rebars in a synced co-op run. The return rebar is an artifact: one player's own item, which flies back to
-    /// them. Everyone sees it fly and stick, and anyone can climb it while it is in a wall. Only its thrower can recall it,
-    /// unless they are dead or gone: then anyone alive can, and the host lets the first claim win. If whoever it flies back to
-    /// dies or leaves on the way, it flies on with no owner until it sticks again.
-    /// <para>
-    /// The thrower's machine keeps the game's own projectile; every other machine shows a copy from the same prefab. Only the
-    /// copy on the machine deciding the rebar (<see cref="WKTReturnRebarRegistry.GetAuthority"/>) hits anything and reports
-    /// where it sticks; the others are cosmetic. Every machine keeps the same registry, so the host can replay the stuck
-    /// rebars to late joiners and a client that takes over as host already has them. Owned by <see cref="WKTWorldSync"/>.
-    /// </para>
-    /// </summary>
     internal sealed class WKTReturnRebarSync {
-        /// <summary>How far around a stuck rebar the wall it sits in is looked for, so it follows moving walls like the original.</summary>
         private const float c_wall_search = 0.75f;
-        /// <summary>How close a copy flying to another player gets before it is gone, as the game's own return.</summary>
         private const float c_arrive_distance = 1.5f;
-        /// <summary>How long a copy flying to another player may take before it is removed anyway.</summary>
         private const float c_return_timeout = 8f;
-        /// <summary>How long the local player waits for the host to answer a claim before the prompt shows again.</summary>
         private const double c_claim_timeout = 2.0;
-        /// <summary>How fast a rebar whose wall went away, with nobody to fly back to, starts falling.</summary>
         private const float c_drop_speed = 8f;
         private static readonly AccessTools.FieldRef<Projectile, Vector3> s_velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("velocity");
         private static readonly AccessTools.FieldRef<Projectile, Item?> s_sourceItem = AccessTools.FieldRefAccess<Projectile, Item?>("sourceItem");
@@ -45,13 +28,11 @@ namespace WhiteKnuckleTogether {
         private readonly WKTNetwork m_network;
         private readonly WKTReturnRebarRegistry m_registry = new();
         private readonly Dictionary<uint, WKTReturnRebarCopy> m_copies = new();
-        /// <summary>Rebars stuck in levels this machine has not built yet, by level key.</summary>
         private readonly Dictionary<ulong, List<uint>> m_pending = new();
         private readonly WKTReturnRebarThrown m_thrown = new();
         private readonly List<uint> m_idScratch = new();
         private uint m_counter;
 
-        /// <summary>Set while a recall from another machine starts the game's return here, so it is not sent back.</summary>
         public static bool IsApplying { get; private set; }
 
         public WKTReturnRebarSync(WKTWorldSync sync, WKTNetwork network) {
@@ -62,7 +43,6 @@ namespace WhiteKnuckleTogether {
         private byte LocalId => m_network.LocalPlayer?.Id ?? WKTReturnRebarRegistry.NOBODY;
         private byte HostId => m_network.HostPlayer?.Id ?? WKTReturnRebarRegistry.NOBODY;
 
-        /// <summary>Host only: takes over the rebars of a machine that left mid-flight. Called every frame.</summary>
         public void Update() {
             if (!m_sync.IsHost || m_registry.Count == 0) return;
             var hostId = HostId;
@@ -71,7 +51,6 @@ namespace WhiteKnuckleTogether {
                 if (!m_registry.TryGet(id, out var entry)) continue;
                 var authority = WKTReturnRebarRegistry.GetAuthority(entry, hostId);
                 if (authority == hostId || m_network.TryGetPlayer(authority, out _)) continue;
-                // A rebar in a wall needs nobody to decide it: anyone may claim it once its thrower is gone.
                 if (entry.Recaller == WKTReturnRebarRegistry.NOBODY && entry.Thrown.IsStuck) continue;
                 var offset = WKTWorldOffset.Get();
                 var position = WKTWorldOffset.FromWire(entry.Thrown.Position, offset);
@@ -90,7 +69,6 @@ namespace WhiteKnuckleTogether {
 
         #region Local
 
-        /// <summary>The local player threw <paramref name="rebar"/> from <paramref name="handItem"/>: everyone gets a copy.</summary>
         public void OnLocalThrow(HandItem handItem, Projectile_ReturnRebar rebar) {
             var local = m_network.LocalPlayer;
             var item = handItem.item;
@@ -117,7 +95,6 @@ namespace WhiteKnuckleTogether {
             Send(writer);
         }
 
-        /// <summary>A rebar just stuck in a wall here. If this machine decides it, everyone else's copy sticks in the same place.</summary>
         public void OnLocalStuck(Projectile_ReturnRebar rebar) {
             if (!rebar.TryGetComponent<WKTReturnRebarCopy>(out var copy) || !m_registry.TryGet(copy.Id, out var entry)) return;
             var local = LocalId;
@@ -128,17 +105,11 @@ namespace WhiteKnuckleTogether {
             Send(new WKTReturnRebarEvent(copy.Id, WKTReturnRebarEvent.STUCK, local, levelKey, position, rebarTransform.rotation, Vector3.zero));
         }
 
-        /// <summary>
-        /// The game is about to start <paramref name="rebar"/>'s return here. Only a living thrower recalls their own rebar this
-        /// way (<paramref name="report"/>); a player recalling someone else's claims it from the host instead. Everything else
-        /// that would start a return here, such as the wall it sits in going away, is the deciding machine's to report.
-        /// </summary>
         public bool OnStartReturn(Projectile_ReturnRebar rebar, out bool report) {
             report = false;
             if (IsApplying || !rebar.TryGetComponent<WKTReturnRebarCopy>(out var copy) || !m_registry.TryGet(copy.Id, out var entry)) return true;
             if (entry.Recaller != WKTReturnRebarRegistry.NOBODY) return false;
             var local = LocalId;
-            // The wall it sat in went away with no living thrower to send it back to: the host drops it until it sticks again.
             if (m_sync.IsHost && IsWallLost(rebar) && (entry.Thrown.IsOwnerless || WKTPlayerDeaths.IsDead(entry.Thrown.Owner) ||
                                                        !m_network.TryGetPlayer(entry.Thrown.Owner, out _))) {
                 Drop(copy);
@@ -149,13 +120,11 @@ namespace WhiteKnuckleTogether {
                 report = !localDead;
                 return report;
             }
-            // Only a recall the local player asked for, not one the game starts by distance.
             if (s_grabbedThisFrame() && IsClaimableHere(entry) && Time.realtimeSinceStartupAsDouble >= copy.ClaimPendingUntil)
                 Claim(copy);
             return false;
         }
 
-        /// <summary>The local player recalled their own rebar: it flies back to them for everyone.</summary>
         public void OnLocalRecall(Projectile_ReturnRebar rebar) {
             if (!rebar.TryGetComponent<WKTReturnRebarCopy>(out var copy)) return;
             var local = LocalId;
@@ -164,10 +133,6 @@ namespace WhiteKnuckleTogether {
             Send(WKTReturnRebarEvent.Of(copy.Id, WKTReturnRebarEvent.RECALL, local));
         }
 
-        /// <summary>
-        /// Whether the game's own <c>ReturnUpdate</c> runs for this copy: its recall prompt and its return to the local player.
-        /// It does not when the rebar is not the local player's to recall, nor when it flies to someone else.
-        /// </summary>
         public bool ShouldRunReturnUpdate(WKTReturnRebarCopy copy) {
             var rebar = copy.Rebar;
             var local = LocalId;
@@ -195,7 +160,6 @@ namespace WhiteKnuckleTogether {
             return WKTReturnRebarRegistry.IsClaimable(entry, WKTPlayerDeaths.IsDead(LocalId), WKTPlayerDeaths.IsDead(owner), m_network.TryGetPlayer(owner, out _));
         }
 
-        /// <summary>The local player asks to recall a rebar whose thrower is dead or gone. The host's answer starts the return.</summary>
         private void Claim(WKTReturnRebarCopy copy) {
             copy.ClaimPendingUntil = Time.realtimeSinceStartupAsDouble + c_claim_timeout;
             var local = LocalId;
@@ -208,12 +172,9 @@ namespace WhiteKnuckleTogether {
             m_network.SendToHost(writer, SendType.Reliable);
         }
 
-        /// <summary>The local player died while the rebar flew back to them: it flies on with no owner.</summary>
-        /// <summary>Whether the wall a rebar is soft-parented to was switched off, which is what starts the game's return then.</summary>
         private static bool IsWallLost(Projectile_ReturnRebar rebar) =>
             s_softParent(rebar) is { parent: { } wall } && !wall.gameObject.activeInHierarchy;
 
-        /// <summary>Host only: lets a rebar fall from where it is, with no owner, until it sticks somewhere again.</summary>
         private void Drop(WKTReturnRebarCopy copy) {
             var hostId = HostId;
             var position = copy.Rebar.transform.position;
@@ -254,7 +215,6 @@ namespace WhiteKnuckleTogether {
         public void OnThrown(WKTPlayer sender, NetDataReader reader) {
             if (!WKTReturnRebarThrown.TryRead(reader, m_thrown)) return;
             if (m_sync.IsHost) {
-                // A client only throws its own rebars.
                 if (sender.IsHost || m_thrown.Owner != sender.Id || m_thrown.Flags != 0 || !m_registry.Add(m_thrown)) return;
                 Build(m_thrown.Id);
                 var writer = m_network.BeginMessage(WKTMessageId.ReturnRebarThrown);
@@ -263,7 +223,6 @@ namespace WhiteKnuckleTogether {
                 return;
             }
             if (!sender.IsHost) return;
-            // A replay after a reconnect can carry the rebars this machine already shows.
             if (m_registry.Add(m_thrown) || !m_copies.ContainsKey(m_thrown.Id))
                 Build(m_thrown.Id);
         }
@@ -276,7 +235,6 @@ namespace WhiteKnuckleTogether {
                     HandleClaim(sender.Id, rebarEvent.Id);
                     return;
                 }
-                // Whoever sent it did it.
                 rebarEvent = rebarEvent.WithPlayer(sender.Id);
                 if (!Apply(rebarEvent)) return;
                 var writer = m_network.BeginMessage(WKTMessageId.ReturnRebarEvent);
@@ -288,7 +246,6 @@ namespace WhiteKnuckleTogether {
                 Apply(rebarEvent);
         }
 
-        /// <summary>Applies an event from another machine. False when it does not apply, so the host does not pass it on.</summary>
         private bool Apply(in WKTReturnRebarEvent rebarEvent) {
             var id = rebarEvent.Id;
             var player = rebarEvent.Player;
@@ -308,7 +265,6 @@ namespace WhiteKnuckleTogether {
                         BeginReturn(copy, player);
                     return true;
                 case WKTReturnRebarEvent.RELEASED:
-                    // The host only passes on a release from whoever the rebar flew back to; a release from the host is its own.
                     if (!m_registry.Release(id, player, HostId, isHost, rebarEvent.Position, rebarEvent.Velocity)) return false;
                     if (copy != null)
                         ApplyRelease(copy, WKTWorldOffset.FromWire(rebarEvent.Position, WKTWorldOffset.Get()), rebarEvent.Velocity);
@@ -323,7 +279,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Host only: <paramref name="claimer"/> asks to recall a rebar whose thrower is dead or gone. The first claim wins.</summary>
         private void HandleClaim(byte claimer, uint id) {
             if (!m_registry.TryGet(id, out var entry)) return;
             var owner = entry.Thrown.Owner;
@@ -339,7 +294,6 @@ namespace WhiteKnuckleTogether {
 
         #region Copies
 
-        /// <summary>Builds this machine's copy of another player's rebar from the item's own projectile prefab.</summary>
         private void Build(uint id) {
             if (m_copies.ContainsKey(id) || !m_registry.TryGet(id, out var entry)) return;
             var thrown = entry.Thrown;
@@ -350,7 +304,6 @@ namespace WhiteKnuckleTogether {
             if (m_sync.PlayerShots.FindPrefab(thrown.ItemPrefab, thrown.Projectile) is not Projectile_ReturnRebar prefab) return;
             var rebar = Object.Instantiate(prefab, WKTWorldOffset.FromWire(thrown.Position, WKTWorldOffset.Get()), thrown.Rotation);
             var copy = Track(id, rebar);
-            // As the game fires it: it never hits the player it would fly back to.
             rebar.damageTags.Add("player");
             var localPlayer = ENT_Player.playerObject;
             if (localPlayer != null)
@@ -370,13 +323,11 @@ namespace WhiteKnuckleTogether {
             return copy;
         }
 
-        /// <summary>Only the copy on the machine deciding the rebar hits anything; the others only show it.</summary>
         private void RefreshAuthority(WKTReturnRebarCopy copy) {
             var decidesHere = m_registry.TryGet(copy.Id, out var entry) && WKTReturnRebarRegistry.GetAuthority(entry, HostId) == LocalId;
             WKTPlayerShots.SetCosmetic(copy.Rebar, !decidesHere);
         }
 
-        /// <summary>Puts a copy where the deciding machine's rebar stuck, climbable, as the game's own hit leaves it.</summary>
         private static void Stick(WKTReturnRebarCopy copy, WKTReturnRebarThrown thrown) {
             var rebar = copy.Rebar;
             var rebarTransform = rebar.transform;
@@ -398,7 +349,6 @@ namespace WhiteKnuckleTogether {
                 softParent.Initialize(wall);
         }
 
-        /// <summary>The wall a rebar at <paramref name="position"/> points into, skipping the rebar's own handhold.</summary>
         private static Transform? FindWall(Projectile_ReturnRebar rebar, Vector3 position, Vector3 forward) {
             var count = Physics.RaycastNonAlloc(position - forward * c_wall_search, forward, s_wallHits, c_wall_search * 2f, rebar.hitMask, QueryTriggerInteraction.Ignore);
             Transform? nearest = null;
@@ -412,7 +362,6 @@ namespace WhiteKnuckleTogether {
             return nearest;
         }
 
-        /// <summary>A copy starts flying back to <paramref name="recaller"/>. Anyone hanging on it lets go, as the game's own recall does.</summary>
         private void BeginReturn(WKTReturnRebarCopy copy, byte recaller) {
             var rebar = copy.Rebar;
             DropHands(rebar);
@@ -433,10 +382,6 @@ namespace WhiteKnuckleTogether {
                 GiveSourceItem(copy);
         }
 
-        /// <summary>
-        /// A copy flying to the local player that was not thrown here gets the thrower's item, strain and all, which the game's
-        /// own return puts in a hand or the bag.
-        /// </summary>
         private void GiveSourceItem(WKTReturnRebarCopy copy) {
             var rebar = copy.Rebar;
             if (s_sourceItem(rebar) != null || rebar.returnItem == null || rebar.returnItem.itemData == null || !m_registry.TryGet(copy.Id, out var entry)) return;
@@ -448,7 +393,6 @@ namespace WhiteKnuckleTogether {
             s_sourceItem(rebar) = item;
         }
 
-        /// <summary>A copy flying to another player steers toward them, as the game's return does, and is gone once there.</summary>
         private static void FlyToRemote(WKTReturnRebarCopy copy) {
             var rebar = copy.Rebar;
             var position = rebar.transform.position;
@@ -465,7 +409,6 @@ namespace WhiteKnuckleTogether {
             velocity = Vector3.Lerp(velocity.normalized, (target - position).normalized, Time.deltaTime * rebar.returnRotate).normalized * rebar.returnSpeed;
         }
 
-        /// <summary>Whoever a copy flew back to died or left: it flies on from where it was, and sticks in the next wall.</summary>
         private void ApplyRelease(WKTReturnRebarCopy copy, Vector3 position, Vector3 velocity) {
             var rebar = copy.Rebar;
             DropHands(rebar);
@@ -496,10 +439,6 @@ namespace WhiteKnuckleTogether {
             rebar.recoveryPrimeRootObject.SetActive(false);
         }
 
-        /// <summary>
-        /// A copy is being destroyed. On the machine deciding it, the rebar is gone for everyone: it reached whoever recalled it,
-        /// or was lost. Anywhere else a level unloading only takes this machine's copy, which is built again with the level.
-        /// </summary>
         public void OnCopyDestroyed(WKTReturnRebarCopy copy) {
             if (!m_copies.TryGetValue(copy.Id, out var tracked) || tracked != copy) return;
             m_copies.Remove(copy.Id);
@@ -534,24 +473,18 @@ namespace WhiteKnuckleTogether {
 
         #endregion
 
-        /// <summary>A level was built here: the rebars stuck in it are built now.</summary>
         public void OnLevelKeyed(ulong levelKey) {
             if (!m_pending.Remove(levelKey, out var waiting)) return;
             foreach (var id in waiting)
                 Build(id);
         }
 
-        /// <summary>
-        /// A level unloaded here. The host forgets the rebars stuck in it, since the host keeps every level any player is in. A
-        /// client keeps them in its registry: the host still has them.
-        /// </summary>
         public void OnLevelForgetting(ulong levelKey) {
             m_pending.Remove(levelKey);
             if (m_sync.IsHost)
                 m_registry.ForgetLevel(levelKey);
         }
 
-        /// <summary>The host changed: whoever decides each ownerless rebar may have too.</summary>
         public void OnHostChanged() {
             foreach (var copy in m_copies.Values) {
                 if (copy != null)
@@ -559,11 +492,8 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Host only: tells a player who (re)connected about every rebar stuck in a wall or still flying out.</summary>
         public void SendAll(WKTPlayer player) {
             foreach (var entry in m_registry.Rebars) {
-                // Stuck ones and ones still flying out: a flying one is thrown again from where it was thrown, and snaps to
-                // where it sticks once its thrower's machine says. One flying back is about to be gone.
                 if (entry.Recaller != WKTReturnRebarRegistry.NOBODY) continue;
                 var writer = m_network.BeginMessage(WKTMessageId.ReturnRebarThrown);
                 entry.Thrown.Write(writer);

@@ -3,10 +3,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The payload of <see cref="WKTMessageId.PlayerEffect"/>: an effect and its arguments. Which fields matter depends on the
-    /// effect; unused ones are zero. Positions are world-offset-corrected.
-    /// </summary>
     public readonly struct WKTPlayerEffect {
         private static readonly bool[] s_known = BuildKnown();
 
@@ -16,7 +12,6 @@ namespace WhiteKnuckleTogether {
         public Vector3 Vector { get; }
         public bool Flag { get; }
         public string Text { get; }
-        /// <summary>The world object behind the effect, such as the creature grappling the player; 0 for none.</summary>
         public ushort Handle { get; }
 
         public WKTPlayerEffect(WKTPlayerEffectId effect, float amount = 0f, Vector3 position = default, Vector3 vector = default, bool flag = false,
@@ -40,7 +35,6 @@ namespace WhiteKnuckleTogether {
             writer.Put(Handle);
         }
 
-        /// <summary>Fails on truncation, unknown effects, non-finite or out-of-range values and overlong text.</summary>
         public static bool TryRead(NetDataReader reader, out WKTPlayerEffect effect) {
             effect = default;
             if (!reader.TryGetByte(out var id) || !s_known[id]) return false;

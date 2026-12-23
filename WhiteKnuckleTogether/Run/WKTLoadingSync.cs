@@ -5,13 +5,6 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Keeps a synced co-op run in step while any machine loads. The game freezes itself while it generates the next levels
-    /// ("Loading...", <c>CL_GameManager.SetLoading</c>), which each machine does when its own player reaches the end of what is
-    /// built. Each machine tells the host when it starts and stops loading; while anyone is loading, the host holds every
-    /// machine frozen too, showing how many players it waits for, and lets everyone go together. A machine that never says it
-    /// finished is let go after <see cref="TIMEOUT"/> seconds.
-    /// </summary>
     internal sealed class WKTLoadingSync : MonoBehaviour {
         public const float TIMEOUT = 30f;
         private const float c_toast_interval = 2.5f;
@@ -24,7 +17,6 @@ namespace WhiteKnuckleTogether {
         private float m_nextToast;
 
         public static WKTLoadingSync? Instance { get; private set; }
-        /// <summary>Players the run waits for, as the host last said. Above zero, every machine is frozen.</summary>
         public static int Waiting { get; private set; }
 
         [UsedImplicitly]
@@ -72,7 +64,6 @@ namespace WhiteKnuckleTogether {
             WKTToast.Show(Waiting == 1 ? "Waiting for 1 player to load..." : $"Waiting for {Waiting} players to load...");
         }
 
-        /// <summary>This machine started or finished loading.</summary>
         public void OnLocalLoading(bool loading) {
             if (loading == m_localLoading) return;
             m_localLoading = loading;
@@ -102,7 +93,6 @@ namespace WhiteKnuckleTogether {
                 Broadcast();
         }
 
-        /// <summary>Host only: tells everyone how many players the run waits for.</summary>
         private void Broadcast() {
             var count = (byte)Mathf.Min(m_loading.Count, byte.MaxValue);
             if (count == m_sentCount && count == Waiting) return;
@@ -122,7 +112,6 @@ namespace WhiteKnuckleTogether {
             if (count == Waiting) return;
             var wasHolding = Waiting > 0;
             Waiting = count;
-            // The game's own "Loading..." stays up while this machine loads; otherwise it shows only while held.
             if (wasHolding != count > 0 && !m_localLoading)
                 CL_UIManager.SetLoading(count > 0);
             m_nextToast = 0f;

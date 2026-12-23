@@ -4,10 +4,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The lobby button that opens the shortcut list. While no shortcut is unlocked by every player it reads as redacted and
-    /// cannot be clicked, so it gives away nothing about shortcuts nobody has found.
-    /// </summary>
     internal sealed class WKTLobbyShortcutsButton : MonoBehaviour {
         public const string LABEL = "Shortcuts";
         private Button? m_button;

@@ -3,15 +3,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Who a dead player is spectating, how to switch, and with Dead Can Talk on whether the living hear them, at the bottom
-    /// of the screen. Lives only in the run's scene.
-    /// </summary>
     internal sealed class WKTSpectateHud : MonoBehaviour {
         private const float c_margin = 64f;
         private const float c_font_size = 30f;
         private const float c_hint_font_size = 20f;
-        /// <summary>Below the toast and the pause menu's own canvases, which sort above the game's HUD.</summary>
         private const int c_sorting_order = 100;
         private const string c_hint = "<size={0}><color=#BBBBBB>Left / right click to switch player</color></size>";
         private const string c_talk_hint = "<size={0}><color=#BBBBBB>Hold Focus to talk to the living</color></size>";
@@ -58,7 +53,6 @@ namespace WhiteKnuckleTogether {
             return hud;
         }
 
-        /// <summary>Shows the spectated player's name and whether the living hear the local player. Only rebuilds the text when either changes.</summary>
         public void Show(string playerName, WKTDeadTalk talk) {
             if (m_canvas.enabled && playerName == m_shownName && talk == m_shownTalk) return;
             WKTGameFont.Adopt(m_text);
@@ -69,7 +63,6 @@ namespace WhiteKnuckleTogether {
                 WKTDeadTalk.CanTalk => "\n" + m_talkHint,
                 _ => string.Empty
             };
-            // Steam names may contain anything, rich text tags included.
             m_text.text = $"Spectating <b><noparse>{playerName}</noparse></b>\n{m_hint}{talkLine}";
             m_canvas.enabled = true;
         }

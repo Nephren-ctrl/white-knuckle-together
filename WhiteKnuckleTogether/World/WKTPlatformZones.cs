@@ -2,12 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Host only: what moving thing carries a world object. The game carries what lies in a <c>UT_SoftParentZone</c> (on lifts,
-    /// trams and other movers) along with it. Movers run on every machine, so an object sent with its place on the zone is shown
-    /// on the receiver's own copy of it, rather than trailing behind it by the interpolation delay and the ping. Only while the
-    /// zone moves (and <see cref="WKTPlatforms.MOVING_HOLD_SECONDS"/> after), as for players riding (<see cref="WKTPlatforms"/>).
-    /// </summary>
     internal sealed class WKTPlatformZones {
         private readonly List<UT_SoftParentZone> m_zones = new();
         private readonly Dictionary<UT_SoftParentZone, Tracked> m_tracked = new();
@@ -16,9 +10,7 @@ namespace WhiteKnuckleTogether {
 
         public WKTPlatformZones(WKTPlatforms platforms) => m_platforms = platforms;
 
-        /// <summary>The zones in a level that was just keyed.</summary>
         public void IndexLevel(M_Level level) {
-            // Only the host's send ticks drop destroyed zones otherwise.
             for (var i = m_zones.Count - 1; i >= 0; i--) {
                 if (m_zones[i] != null) continue;
                 m_tracked.Remove(m_zones[i]);
@@ -30,7 +22,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Finds the zones moving now. Call once per send tick, before <see cref="Find"/>.</summary>
         public void BeginTick(float now) {
             m_moving.Clear();
             for (var i = m_zones.Count - 1; i >= 0; i--) {
@@ -55,10 +46,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// The moving zone carrying <paramref name="identity"/>, with its place on it, or nothing. A zone carries an object with
-        /// its own <see cref="GameEntity"/> on a layer it scans, unless its body is kinematic (<c>UT_SoftParentZone.UpdateMovement</c>).
-        /// </summary>
         public WKTPlatformRef Find(WKTNetIdentity identity) {
             if (m_moving.Count == 0 || (identity.Body != null && identity.Body.isKinematic) || !identity.TryGetComponent<GameEntity>(out _))
                 return default;

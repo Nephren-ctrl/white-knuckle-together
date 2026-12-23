@@ -6,12 +6,6 @@ using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The end of run score screen of a multiplayer run. Its restart and main menu buttons would only act on this machine,
-    /// so they are rewired: the host restarts the run for everyone, or takes everyone back to the lobby. Clients cannot
-    /// restart, and their main menu button disconnects. Buttons are found by what they call, not where they sit, and
-    /// follow the host changing.
-    /// </summary>
     internal sealed class WKTScoreScreenButtons : MonoBehaviour {
         private const string c_restart_method = "RestartScene";
         private const string c_main_menu_method = "LoadMainMenu";
@@ -24,8 +18,6 @@ namespace WhiteKnuckleTogether {
         [UsedImplicitly]
         private void Awake() {
             m_network = WKT.Instance.Network;
-            // Modify would change the gamemode's settings and restart on this machine. A multiplayer run's settings are the
-            // lobby's, so the screen hides them when it shows.
             var screen = GetComponent<UI_ScoreScreen>();
             if (screen != null)
                 screen.showSettingsGameObjects = false;
@@ -40,7 +32,6 @@ namespace WhiteKnuckleTogether {
                 WKT.InstanceOrNull.Network.OnHostChanged -= Refresh;
         }
 
-        /// <summary>Rewires <paramref name="screen"/>'s buttons, once.</summary>
         public static void Attach(UI_ScoreScreen screen) {
             if (screen.GetComponent<WKTScoreScreenButtons>() == null)
                 screen.gameObject.AddComponent<WKTScoreScreenButtons>();
@@ -81,7 +72,6 @@ namespace WhiteKnuckleTogether {
                 logger.LogWarning("Found no main menu button on the score screen.");
         }
 
-        /// <summary>Also called when another player takes over as host, which this player may now be.</summary>
         private void Refresh() {
             var isHost = m_network.Mode == NetworkMode.Host;
             foreach (var button in m_restartButtons)

@@ -7,29 +7,8 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using AttackClass = DenizenAttackModule_Basic.AttackClass;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Enemy attacks on players in a synced co-op run, decided on the victim's own screen. The machine simulating an enemy
-    /// (see <see cref="WKTAuthoritySync"/>) says when its attack strikes or is underway, a client's through the host; every
-    /// other machine then runs that attack's hit check on its puppet against its own player only, timed to the pose its
-    /// puppet shows, applies the hit itself and tells the simulating machine through the host. The host never applies these
-    /// enemies' damage to remote players. Kills stay the host's to decide.
-    /// <para>
-    /// Covered, per enemy type, from the game's own code:
-    /// <list type="bullet">
-    /// <item>The basic attack module (BasicDenizen family, BasicNavigator family, Crawler, Phage): melee hits replay their
-    /// hit check; charges and leaps are tested for contact while the host's charge is underway.</item>
-    /// <item>Drones, bloodbugs and basic fliers: their charge or melee contact, tested the same way.</item>
-    /// <item>Hunters: their body-segment check runs every frame.</item>
-    /// <item>Barnacles (see <see cref="WKTTongueSync"/>) and enemy projectiles (each client's copy hits its own player).</item>
-    /// </list>
-    /// Other enemies keep the host's hits until they are covered.
-    /// </para>
-    /// Owned by <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTEnemyHits {
-        /// <summary>How far beyond its own collider a charging puppet still hits the local player.</summary>
         private const float c_contact_reach = 0.25f;
-        /// <summary>Marks a contact attack from <see cref="s_contactAttacks"/> rather than an attack module's attack index.</summary>
         private const int c_contact_attack = -1;
         private static readonly AccessTools.FieldRef<AttackClass, DenizenAttackModule_Basic> s_attackOwner =
             AccessTools.FieldRefAccess<AttackClass, DenizenAttackModule_Basic>("attackModule");
@@ -43,7 +22,6 @@ namespace WhiteKnuckleTogether {
         private static readonly AccessTools.FieldRef<DEN_BasicFlier, bool> s_flierHasHit = AccessTools.FieldRefAccess<DEN_BasicFlier, bool>("hasHit");
         private static readonly Action<DEN_Hunter> s_hunterCollisionCheck =
             AccessTools.MethodDelegate<Action<DEN_Hunter>>(AccessTools.Method(typeof(DEN_Hunter), "TargetCollisionCheck"));
-        /// <summary>Enemies whose attack lands by touching the player, by type: when it is underway, how it hits, and what follows on the host.</summary>
         private static readonly Dictionary<Type, ContactAttack> s_contactAttacks = new() {
             { typeof(DEN_Drone), new ContactAttack(e => ((DEN_Drone)e).moveState == DEN_Drone.MovementState.charging, ApplyDroneHit, e => ((DEN_Drone)e).moveState = DEN_Drone.MovementState.flying) },
             { typeof(DEN_Bloodbug), new ContactAttack(e => ((DEN_Bloodbug)e).moveState == DEN_Bloodbug.MovementState.charging, ApplyBloodbugHit,
@@ -57,11 +35,8 @@ namespace WhiteKnuckleTogether {
         private readonly WKTNetwork m_network;
         private readonly WKTDueQueue<(ushort Handle, byte Attack)> m_attacks = new();
         private readonly List<(ushort Handle, byte Attack)> m_dueScratch = new();
-        /// <summary>Client only: puppets whose contact attack is underway, by handle: an attack module's attack index or <see cref="c_contact_attack"/>.</summary>
         private readonly Dictionary<ushort, int> m_contacts = new();
-        /// <summary>Client only: contact attacks that already hit the local player this time.</summary>
         private readonly HashSet<ushort> m_contactHits = new();
-        /// <summary>Client only: hunter puppets, whose body-segment check runs every frame.</summary>
         private readonly HashSet<ushort> m_hunters = new();
         private readonly List<ushort> m_handleScratch = new();
         private readonly Collider[] m_overlap = new Collider[16];
@@ -73,11 +48,6 @@ namespace WhiteKnuckleTogether {
 
         #region Simulating machine
 
-        /// <summary>
-        /// An enemy this machine simulates struck with a melee attack, so every other machine checks it against its own player.
-        /// A client's goes through the host. A strike at another creature (a held bloodbug biting an enemy) is not sent, so
-        /// no player standing near it is hit by it.
-        /// </summary>
         public void OnLocalMeleeHitCheck(AttackClass attack) {
             if (WKTPuppetHitScope.IsOpen) return;
             var module = s_attackOwner(attack);
@@ -94,13 +64,8 @@ namespace WhiteKnuckleTogether {
                 m_network.SendToHost(writer, SendType.Reliable);
         }
 
-        /// <summary>Whether a strike at <paramref name="target"/> may hit players: no target (a hitbox swing), a player or a stand-in.</summary>
         public static bool IsAimedAtPlayers(GameEntity? target) => target == null || target is ENT_Player or WKTPlayerProxy;
 
-        /// <summary>
-        /// The AI bits other machines need from an enemy this machine simulates. For the attack module: whether a charge is underway and with which
-        /// attack (<see cref="WKTChargeBits"/>). For contact attackers: bit 0 while their attack is underway.
-        /// </summary>
         public static byte GetAiBits(GameEntity? entity) {
             if (entity == null) return 0;
             if (s_contactAttacks.TryGetValue(entity.GetType(), out var contact)) return contact.IsUnderway(entity) ? (byte)1 : (byte)0;
@@ -110,18 +75,12 @@ namespace WhiteKnuckleTogether {
             return charging ? WKTChargeBits.Encode(true, module!.attacks.IndexOf(current!)) : (byte)0;
         }
 
-        /// <summary>
-        /// Ends every attack of a creature another machine takes over. The game's <c>StopAllAttacks</c> forgets the current
-        /// attack but leaves a charge marked as underway, and its collision check then reads the forgotten attack and throws
-        /// on every touch, before the creature's movement hears of the collision.
-        /// </summary>
         public static void StopAll(DenizenAttackModule module) {
             module.StopAllAttacks();
             if (module is DenizenAttackModule_Basic basic)
                 s_attacking(basic) = false;
         }
 
-        /// <summary>Ends an attack that threw, so its enemy can attack again.</summary>
         public static void ResetAttack(AttackClass attack) {
             s_isAttacking(attack) = false;
             var module = s_attackOwner(attack);
@@ -129,10 +88,6 @@ namespace WhiteKnuckleTogether {
                 s_attacking(module) = false;
         }
 
-        /// <summary>
-        /// The machine simulating <paramref name="entity"/> only: another player was hit by it on their screen. A contact attack
-        /// that hit stops, as it would have here.
-        /// </summary>
         public static void OnPlayerHit(GameEntity entity, in WKTPlayerHit hit) {
             if (hit.Kind != WKTPlayerHitKind.Damaged) return;
             if (s_contactAttacks.TryGetValue(entity.GetType(), out var contact)) {
@@ -152,10 +107,6 @@ namespace WhiteKnuckleTogether {
 
         #region Puppets
 
-        /// <summary>
-        /// An enemy another machine simulates struck. The host passes a client's on to everyone else; each machine checks it
-        /// against its own player.
-        /// </summary>
         public void OnAttackEvent(WKTPlayer sender, NetDataReader reader) {
             if (m_sync.IsHost == sender.IsHost || !WKTAttackEvent.TryRead(reader, out var attackEvent)) return;
             if (m_sync.IsHost) {
@@ -164,11 +115,9 @@ namespace WhiteKnuckleTogether {
                 attackEvent.Write(writer);
                 m_network.Broadcast(writer, SendType.Reliable, sender);
             }
-            // The puppet shows the host's poses this far behind: the hit is checked once it reaches the pose it struck from.
             m_attacks.Add((attackEvent.Handle, attackEvent.Attack), Time.realtimeSinceStartupAsDouble + WKTSnapshotBufferBase<WKTEntityPose>.INTERPOLATION_DELAY);
         }
 
-        /// <summary>The simulating machine's AI bits for a puppet changed.</summary>
         public void OnAiBits(ushort handle, byte bits) {
             var contact = m_sync.TryGetIdentity(handle, out var identity) && identity!.Entity != null && WKTAttackModules.IsContactAttacker(identity.Entity.GetType());
             if (contact && (bits & 1) != 0) {
@@ -183,13 +132,11 @@ namespace WhiteKnuckleTogether {
             m_contactHits.Remove(handle);
         }
 
-        /// <summary>A puppet was bound. Hunters check their body against the local player every frame.</summary>
         public void OnPuppetBound(WKTNetIdentity identity) {
             if (identity.Entity is DEN_Hunter)
                 m_hunters.Add(identity.Handle);
         }
 
-        /// <summary>Runs the puppets' attacks that are due, and checks contact attacks and hunters against the local player.</summary>
         public void Update(double now) {
             if (m_attacks.Count > 0) {
                 m_dueScratch.Clear();
@@ -218,7 +165,6 @@ namespace WhiteKnuckleTogether {
             m_handleScratch.Clear();
         }
 
-        /// <summary>Runs a puppet's melee hit check against the local player, as the host's enemy just did against its target.</summary>
         private void RunMelee(ushort handle, byte attackIndex) {
             var local = ENT_Player.playerObject;
             if (local == null || local.dead || !TryGetPuppet(handle, out var denizen) || !WKTAttackModules.TryGet(denizen, out var module) ||
@@ -236,7 +182,6 @@ namespace WhiteKnuckleTogether {
                 SendHit(handle, attackIndex);
         }
 
-        /// <summary>A hunter puppet's body segments hurt the local player on contact, as its own check does on the host.</summary>
         private void CheckHunter(ENT_Player local, ushort handle) {
             if (!TryGetPuppet(handle, out var denizen) || denizen is not DEN_Hunter hunter) {
                 if (!m_sync.TryGetIdentity(handle, out _))
@@ -246,11 +191,6 @@ namespace WhiteKnuckleTogether {
             RunAgainstLocal(hunter, local, hunter, static target => s_hunterCollisionCheck(target));
         }
 
-        /// <summary>
-        /// Runs part of a puppet's own attack code with its target set to the local player, inside the hit scope so nothing but
-        /// the local player can be hit. Both the denizen's <c>target</c> and its target component's record are pointed at the
-        /// player, since navigators (crawlers, spriders, grubs) aim their melee at <c>targetComponent.target.targetEntity</c>.
-        /// </summary>
         private static void RunAgainstLocal<T>(Denizen denizen, ENT_Player local, T state, Action<T> run) {
             var previousTarget = denizen.target;
             var record = WKTEngagement.GetTargetComponent(denizen)?.target;
@@ -278,10 +218,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// A puppet whose contact attack is underway hits the local player once it touches them. Kinematic puppets never collide
-        /// with the player, so the overlap is tested here and the game's hit is applied the way its collision handler would.
-        /// </summary>
         private void CheckContact(ENT_Player local, ushort handle, int attackIndex) {
             if (!TryGetPuppet(handle, out var denizen) || !denizen!.TryGetComponent<Collider>(out var body) || !Touches(body, local)) return;
             m_contactHits.Add(handle);
@@ -318,7 +254,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>Tells the machine simulating the enemy that it hit the local player, a client's through the host.</summary>
         public void SendHit(ushort handle, byte part, WKTPlayerHitKind kind = WKTPlayerHitKind.Damaged) {
             var hit = new WKTPlayerHit(handle, kind, part);
             if (m_sync.IsHost) {
@@ -331,10 +266,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToHost(writer, SendType.Reliable);
         }
 
-        /// <summary>
-        /// Whether an enemy's own attack may run here. A puppet's may not: only the simulating machine's attacks, replayed
-        /// through <see cref="RunMelee"/>, hit anything here; the puppet's animation events and timers must not add more.
-        /// </summary>
         public static bool AllowPuppetAttack(AttackClass attack) {
             var sync = WKTWorldSync.Instance;
             if (sync == null || WKTPuppetHitScope.IsOpen) return true;
@@ -347,7 +278,6 @@ namespace WhiteKnuckleTogether {
 
         #region Game hits
 
-        /// <summary>The game's charge hit on a player, from <c>DenizenAttackModule_Basic.OnCollisionEnter</c>.</summary>
         private static void ApplyChargeHit(ENT_Player local, Denizen denizen, AttackClass attack) {
             var damageScale = 1f;
             var forceScale = 1f;
@@ -366,17 +296,14 @@ namespace WhiteKnuckleTogether {
             local.DamageGripStrength(attack.meleeStaminaDamage, attack.meleeStaminaDamageOnlyToActiveHands);
         }
 
-        /// <summary>The game's drone charge hit, from <c>DEN_Drone.OnCollisionEnter</c>.</summary>
         private static void ApplyDroneHit(ENT_Player local, GameEntity entity) {
             if (!ApplyFlyingChargeHit(local, entity, ((DEN_Drone)entity).chargeHitForce)) return;
             if (local.GetTagger() is { } tagger && tagger.HasTag("Player"))
                 local.DropHang(0.1f, 1f, cooldownOnlyOnHangingHands: false, canResist: true);
         }
 
-        /// <summary>The game's bloodbug charge hit, from <c>DEN_Bloodbug.OnCollisionEnter</c>.</summary>
         private static void ApplyBloodbugHit(ENT_Player local, GameEntity entity) => ApplyFlyingChargeHit(local, entity, ((DEN_Bloodbug)entity).chargeHitForce);
 
-        /// <summary>What drones and bloodbugs share: a push away and up, and a hit worth one (two on hard mode). False when the player is not an entity to them.</summary>
         private static bool ApplyFlyingChargeHit(ENT_Player local, GameEntity entity, float chargeHitForce) {
             var tagger = local.GetTagger();
             if (tagger == null || !tagger.HasTag("Entity")) return false;
@@ -397,7 +324,6 @@ namespace WhiteKnuckleTogether {
             return s_flierAttacking(flier) && !s_flierHasHit(flier) && flier.attackType == DEN_BasicFlier.FlierAttackType.melee;
         }
 
-        /// <summary>The game's flier melee hit, from <c>DEN_BasicFlier.OnCollisionEnter</c>.</summary>
         private static void ApplyFlierHit(ENT_Player local, GameEntity entity) {
             var flier = (DEN_BasicFlier)entity;
             local.Damage(Damageable.DamageInfo.CreateDamageInfo(flier.meleeAttackHitDamage, flier.attackDamageTag));
@@ -422,13 +348,9 @@ namespace WhiteKnuckleTogether {
             m_hunters.Clear();
         }
 
-        /// <summary>One enemy type's attack that lands by touching the player.</summary>
         private sealed class ContactAttack {
-            /// <summary>Host only: whether the attack is underway and has not hit anything yet.</summary>
             public readonly Func<GameEntity, bool> IsUnderway;
-            /// <summary>Client only: applies the game's hit to the local player.</summary>
             public readonly Action<ENT_Player, GameEntity> Apply;
-            /// <summary>Host only: what the hit changes for the enemy, as its own collision handler would.</summary>
             public readonly Action<GameEntity> OnHostHit;
 
             public ContactAttack(Func<GameEntity, bool> isUnderway, Action<ENT_Player, GameEntity> apply, Action<GameEntity> onHostHit) {

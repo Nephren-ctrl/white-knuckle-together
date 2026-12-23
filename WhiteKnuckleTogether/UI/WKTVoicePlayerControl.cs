@@ -5,11 +5,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// One player's voice controls: a dot that lights up while they talk, a slider for how loud this player hears them, and a
-    /// mute button. Saved per Steam user, so the same person keeps their volume across lobbies, runs and sessions. For the
-    /// local player only the dot shows. Used by the lobby's player rows and the pause screen's voice panel.
-    /// </summary>
     internal sealed class WKTVoicePlayerControl : MonoBehaviour {
         public const float WIDTH = 230f;
         public const float HEIGHT = 30f;
@@ -37,7 +32,6 @@ namespace WhiteKnuckleTogether {
         private byte m_playerId;
         private bool m_bound;
 
-        /// <summary>Builds the controls under <paramref name="parent"/>, right-aligned, unbound until <see cref="Bind"/>.</summary>
         public static WKTVoicePlayerControl Create(Transform parent) {
             var root = CreateRect("WKT Voice Controls", parent);
             root.anchorMin = root.anchorMax = new Vector2(1f, 0.5f);
@@ -48,7 +42,6 @@ namespace WhiteKnuckleTogether {
             return control;
         }
 
-        /// <summary>Shows <paramref name="player"/>'s voice. Only the speaking dot for the local player.</summary>
         public void Bind(WKTPlayer player, bool isLocal) {
             m_playerId = player.Id;
             m_bound = true;
@@ -68,7 +61,6 @@ namespace WhiteKnuckleTogether {
             if (!m_bound) return;
             var voice = WKTVoiceManager.Instance;
             m_dot.color = voice != null && voice.IsSpeaking(m_playerId) ? s_speaking : s_silent;
-            // Another panel may have changed the same player's settings.
             if (m_volume != null && !Mathf.Approximately(m_slider.value, m_volume.Value))
                 Refresh();
         }
@@ -83,7 +75,6 @@ namespace WhiteKnuckleTogether {
         private void OnSlider(float value) {
             if (m_volume == null) return;
             m_volume.Value = value;
-            // Moving the slider is a clear sign of wanting to hear them.
             if (m_muted != null && m_muted.Value && value > 0f)
                 m_muted.Value = false;
             Refresh();

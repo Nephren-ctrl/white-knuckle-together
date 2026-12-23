@@ -13,27 +13,6 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The text chat in the bottom left corner, in the lobby and during a run. The open chat key (Enter by default) starts
-    /// typing; Enter sends and Escape closes. The history keys fill in messages sent before, Page Up / Page Down scroll the
-    /// log, and so does the mouse wheel over it while typing. The log fades a while after the newest line unless typing.
-    /// <para>
-    /// Nothing of it takes clicks, so it never blocks the menus behind it, and it reads the keyboard itself rather than through
-    /// the UI's selection, which the menus move around. While typing, the UI's own navigation (Enter submitting a selected
-    /// button, arrow keys moving the selection) is switched off. In the lobby it has a dark background so the lobby's own
-    /// text behind it cannot make it hard to read.
-    /// </para>
-    /// <para>
-    /// Clients send their message to the host, which checks it against the same spam limits and relays it to everyone, the
-    /// sender included, so every machine shows exactly the messages the host let through.
-    /// </para>
-    /// <para>
-    /// Run events (a perk chosen, an item stolen, the dead revived) are grey lines too, posted by the machine where they
-    /// happen (<see cref="PostEvent"/>). Their rich text may carry the game's text effects, which the line's TextAnimator
-    /// plays; player messages never animate.
-    /// </para>
-    /// Exists while a multiplayer session does, across scene loads.
-    /// </summary>
     internal sealed class WKTChat : MonoBehaviour {
         public const float HOLD_SECONDS = 5f;
         public const float FADE_SECONDS = 1f;
@@ -49,21 +28,17 @@ namespace WhiteKnuckleTogether {
         private const float c_lobby_background_alpha = 0.55f;
         private const float c_run_background_alpha = 0.3f;
         private const float c_input_background_alpha = 0.6f;
-        /// <summary>Above the run HUD and the lobby, below the toast.</summary>
         private const int c_sorting_order = short.MaxValue - 2;
         private const string c_system_color = "#A8A8A8";
         private const string c_notice_color = "#E07070";
         private const string c_placeholder = "Say something...";
         private const float c_caret_blink_seconds = 0.5f;
         private const char c_backspace = '\b';
-        /// <summary>The text effect the game's own effects database is found by.</summary>
         private const string c_probe_effect = "shimmer";
         private static readonly WKTChatRateLimiter?[] s_hostLimiters = new WKTChatRateLimiter?[byte.MaxValue + 1];
         private static WKTChat? s_instance;
-        /// <summary>The game's text effects, once looked up. Null if it has none, and event lines then show without them.</summary>
         private static AnimationsDatabase? s_effects;
         private static bool s_lookedUpEffects;
-        /// <summary>The frame typing ended. The key that ended it must not also act on the game.</summary>
         private static int s_closedFrame = -1;
         private readonly List<ChatLine> m_lines = new();
         private readonly WKTChatHistory m_history = new();
@@ -81,7 +56,6 @@ namespace WhiteKnuckleTogether {
         private string m_shownDraft = string.Empty;
         private float m_caretTime;
         private bool m_shownCaret;
-        /// <summary>Whether this chat turned off the UI's navigation, so it turns it back on.</summary>
         private bool m_disabledNavigation;
         private float m_lastLineTime = float.NegativeInfinity;
         private float m_scroll;
@@ -90,13 +64,8 @@ namespace WhiteKnuckleTogether {
         private bool m_welcomed;
         private int m_welcomeFrame = -1;
 
-        /// <summary>The local player is typing a message.</summary>
         public static bool IsTyping => s_instance != null && s_instance.m_isTyping;
 
-        /// <summary>
-        /// The keyboard belongs to the chat: it is being typed in, was just closed, or is opening this frame. The game must not
-        /// act on the keys meanwhile, menus included.
-        /// </summary>
         public static bool OwnsKeyboard =>
             s_instance != null && (s_instance.m_isTyping || Time.frameCount <= s_closedFrame + 1 || s_instance.IsOpeningThisFrame);
 
@@ -144,7 +113,6 @@ namespace WhiteKnuckleTogether {
             UpdateFade();
         }
 
-        /// <summary>Starts the chat for a new session. Call when the local player starts or joins one.</summary>
         public static void Create() {
             if (s_instance != null) return;
             var root = new GameObject(nameof(WKTChat));
@@ -155,16 +123,11 @@ namespace WhiteKnuckleTogether {
                 s_hostLimiters[i]?.Reset();
         }
 
-        /// <summary>Adds a grey line that is not a player's message, on this machine only.</summary>
         public static void PostSystem(string text) {
             if (s_instance != null)
                 s_instance.AddLine($"<color={c_system_color}><i>{WKTChatText.Escape(text)}</i></color>");
         }
 
-        /// <summary>
-        /// The local player found an item nobody held before: a line in everyone's chat, the item's name in its outline's
-        /// color. Nothing outside a session.
-        /// </summary>
         public static void AnnounceFind(string itemName, Color color) {
             if (s_instance == null) return;
             var network = s_instance.m_network;
@@ -204,7 +167,6 @@ namespace WhiteKnuckleTogether {
             return itemName.Length > 0;
         }
 
-        /// <summary>A client found an item (to the host, which shows it and passes it on), or the host says someone did.</summary>
         private void OnItemFound(WKTPlayer sender, NetDataReader reader) {
             if (m_network.Mode == NetworkMode.Host) {
                 if (sender.IsHost || !TryReadFind(reader, out var itemName, out var color)) return;
@@ -221,11 +183,6 @@ namespace WhiteKnuckleTogether {
             ShowFind(finderId, finderName, foundName, itemColor);
         }
 
-        /// <summary>
-        /// Shows a run event in every player's chat, this one's included. Rich text, which may use the game's text effects; put
-        /// any player-chosen text through <see cref="WKTChatText.Escape"/> (or its name helpers) first. Nothing outside a
-        /// session.
-        /// </summary>
         public static void PostEvent(string richText) {
             if (s_instance == null || string.IsNullOrEmpty(richText) || s_instance.m_network.Mode == NetworkMode.None) return;
             var network = s_instance.m_network;
@@ -239,13 +196,11 @@ namespace WhiteKnuckleTogether {
                 network.SendToHost(writer, SendType.Reliable);
         }
 
-        /// <summary>The local player's name in their color, for <see cref="PostEvent"/>.</summary>
         public static string LocalName() {
             var local = s_instance != null ? s_instance.m_network.LocalPlayer : null;
             return local != null ? WKTChatText.PlayerName(local.Id, local.friend.Name) : WKTChatText.Highlight("Player");
         }
 
-        /// <summary>A client's event (to the host, which shows it and passes it on), or the host passing one on.</summary>
         private void OnChatEvent(WKTPlayer sender, NetDataReader reader) {
             if (!WKTReaderUtility.TryGetBoundedString(reader, WKTChatRichText.MAX_LENGTH, out var raw)) return;
             var text = WKTChatRichText.Sanitize(raw);
@@ -271,7 +226,6 @@ namespace WhiteKnuckleTogether {
         private bool CanOpen() =>
             !WKTKeyBinding.IsCapturing && !CommandConsole.IsConsoleVisible() && !IsOtherFieldFocused() && m_network.Mode != NetworkMode.None;
 
-        /// <summary>Another text field, such as a name field of the game, already takes the keys.</summary>
         private bool IsOtherFieldFocused() {
             var eventSystem = EventSystem.current;
             if (eventSystem == null || eventSystem.currentSelectedGameObject == null) return false;
@@ -296,7 +250,6 @@ namespace WhiteKnuckleTogether {
             m_history.ResetCursor();
             m_inputRoot.gameObject.SetActive(false);
             m_scroll = 0f;
-            // The log stays up for a while after typing, like after a new line.
             m_lastLineTime = Time.unscaledTime;
             if (!m_relocksCursor) return;
             m_relocksCursor = false;
@@ -307,7 +260,6 @@ namespace WhiteKnuckleTogether {
         }
 
         private void UpdateTyping() {
-            // The game's console takes the keyboard when it opens, Enter included.
             if (Input.GetKeyDown(KeyCode.Escape) || CommandConsole.IsConsoleVisible()) {
                 Close();
                 return;
@@ -361,7 +313,6 @@ namespace WhiteKnuckleTogether {
         private void RemoveLastChar() {
             var length = m_draft.Length;
             if (length == 0) return;
-            // A surrogate pair goes as one character.
             var remove = length >= 2 && char.IsLowSurrogate(m_draft[length - 1]) && char.IsHighSurrogate(m_draft[length - 2]) ? 2 : 1;
             m_draft.Length -= remove;
             m_caretTime = Time.unscaledTime;
@@ -374,7 +325,6 @@ namespace WhiteKnuckleTogether {
             Close();
         }
 
-        /// <summary>The typed text with a blinking caret, growing upward when it wraps onto more lines.</summary>
         private void RefreshInput() {
             var caret = (int)((Time.unscaledTime - m_caretTime) / c_caret_blink_seconds) % 2 == 0;
             var draftChanged = m_draft.Length != m_shownDraft.Length || m_draft.ToString() != m_shownDraft;
@@ -389,10 +339,6 @@ namespace WhiteKnuckleTogether {
             m_inputRoot.sizeDelta = new Vector2(m_inputRoot.sizeDelta.x, height);
         }
 
-        /// <summary>
-        /// Call before the UI processes this frame's input. Turns the UI's navigation off while the chat has the keyboard, so
-        /// Enter does not also press the selected button.
-        /// </summary>
         public static void BeforeEventSystemUpdate(EventSystem eventSystem) {
             var chat = s_instance;
             if (chat == null) return;
@@ -429,7 +375,6 @@ namespace WhiteKnuckleTogether {
 
         #region Network
 
-        /// <summary>Host only: shows a player's message here and on every client.</summary>
         private void Deliver(WKTPlayer sender, string text) {
             ShowMessage(sender.Id, sender.friend.Name, text);
             var writer = m_network.BeginMessage(WKTMessageId.Chat);
@@ -472,7 +417,6 @@ namespace WhiteKnuckleTogether {
                 m_welcomeFrame = Time.frameCount;
                 return;
             }
-            // Everyone already there is announced when the local player is welcomed; only later arrivals are news.
             if (!m_welcomed && m_network.Mode == NetworkMode.Host)
                 m_welcomed = true;
             if (!m_welcomed || Time.frameCount == m_welcomeFrame) return;
@@ -502,7 +446,6 @@ namespace WhiteKnuckleTogether {
             AddLine($"<color={c_notice_color}><i>{text}</i></color>");
         }
 
-        /// <summary>Adds a line to the log. <paramref name="animated"/> plays the game's text effects in it (event lines only).</summary>
         private void AddLine(string richText, bool animated = false) {
             ChatLine line;
             if (m_lines.Count >= MAX_LINES) {
@@ -520,9 +463,6 @@ namespace WhiteKnuckleTogether {
                 line.Animator.SetText(richText);
             }
             else {
-                // Off before the text changes, so a player's message is never parsed for effects. The animator draws its text
-                // itself and turns the text's own drawing off once it starts up, whether or not it is enabled, which left
-                // plain lines blank; they are drawn by the text again.
                 line.Animator.enabled = false;
                 line.Text.renderMode = TextRenderFlags.Render;
                 line.Text.text = animated ? WKTChatRichText.StripEffects(richText) : richText;
@@ -545,13 +485,10 @@ namespace WhiteKnuckleTogether {
             var background = inLobby ? c_lobby_background_alpha : c_run_background_alpha;
             if (!Mathf.Approximately(m_background.color.a, background))
                 m_background.color = new Color(0f, 0f, 0f, background);
-            // The input's line is kept free even when not typing, so starting to type never shifts the log. Only a draft that
-            // wraps onto more lines pushes it up.
             var inputHeight = m_isTyping ? Mathf.Max(c_input_height, m_inputRoot.rect.height) : c_input_height;
             var bottom = inputHeight + c_padding * 2f;
             if (!Mathf.Approximately(m_viewport.offsetMin.y, bottom))
                 m_viewport.offsetMin = new Vector2(c_padding, bottom);
-            // Only as tall as the lines shown and the input's line, so a short log has no big empty box behind it.
             var height = Mathf.Min(m_content.rect.height, m_viewport.rect.height) + c_padding * 3f + inputHeight;
             var backgroundRect = m_background.rectTransform;
             if (!Mathf.Approximately(backgroundRect.sizeDelta.y, height))
@@ -575,7 +512,6 @@ namespace WhiteKnuckleTogether {
             m_content.anchoredPosition = new Vector2(0f, -m_scroll);
         }
 
-        /// <summary>Positive scrolls toward older lines. Keeps the log up while scrolling.</summary>
         private void Scroll(float amount) {
             m_scroll += amount;
             if (!m_isTyping)
@@ -594,7 +530,6 @@ namespace WhiteKnuckleTogether {
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
-            // No raycaster: nothing of the chat ever takes clicks.
             m_group = gameObject.AddComponent<CanvasGroup>();
             m_group.blocksRaycasts = false;
             m_group.interactable = false;
@@ -659,7 +594,6 @@ namespace WhiteKnuckleTogether {
             animator.enabled = false;
             animator.typewriterStartsAutomatically = false;
             animator.timeScale = TimeScale.Unscaled;
-            // Lines show at once: no letters growing in or fading out.
             animator.DefaultAppearancesTags = Array.Empty<string>();
             animator.DefaultDisappearancesTags = Array.Empty<string>();
             return new ChatLine(text, animator);
@@ -690,10 +624,6 @@ namespace WhiteKnuckleTogether {
 
         #endregion
 
-        /// <summary>
-        /// The game's text effects database: Text Animator's default one if it has the game's effects, else whichever loaded
-        /// database does. Looked up once.
-        /// </summary>
         private static AnimationsDatabase? GetEffects() {
             if (s_lookedUpEffects) return s_effects;
             s_lookedUpEffects = true;

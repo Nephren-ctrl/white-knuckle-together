@@ -13,7 +13,6 @@ namespace WhiteKnuckleTogether {
         public int Count => m_rows.Count;
         public Transform RowRoot => m_rowRoot != null ? m_rowRoot : transform;
 
-        // SetText buffers are not serialized, so clones of the template lose the header text set in SetupReferences.
         [UsedImplicitly]
         private void Awake() {
             RefreshHeader();
@@ -27,7 +26,6 @@ namespace WhiteKnuckleTogether {
                 wkt.Network.OnPlayerMemberDataChanged -= OnPlayerMemberDataChanged;
         }
 
-        /// <summary>Shows when a player turns voice chat on or off.</summary>
         private void OnPlayerMemberDataChanged(WKTPlayer player) {
             if (m_playerMap.TryGetValue(player, out var row))
                 row.RefreshTag(player);
@@ -59,7 +57,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>Moves the host tag after a host migration.</summary>
         public void RefreshTags() {
             foreach (var pair in m_playerMap)
                 pair.Value.RefreshTag(pair.Key);

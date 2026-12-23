@@ -4,13 +4,7 @@ using System.Reflection;
 using HarmonyLib;
 using JetBrains.Annotations;
 
-// A level button's own state is kept alike on every machine in a synced co-op run. See WKTButtonSync.
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Every press of a level button, from a hand, a rebar, a hammer or a grappling hook: a press it took is shown on every
-    /// machine, and a button that starts a mover waits for everyone to be near it. A toggle button's press runs the plain
-    /// button's inside it, which counts as the same press.
-    /// </summary>
     [HarmonyPatch]
     internal sealed class ButtonPress_Patch {
         private static int s_depth;
@@ -53,7 +47,6 @@ namespace WhiteKnuckleTogether {
             return __exception;
         }
 
-        /// <summary>Found when first used: the test runtime cannot load the game's types eagerly.</summary>
         private static class PressField {
             private static readonly AccessTools.FieldRef<CL_Button, int> s_presses = AccessTools.FieldRefAccess<CL_Button, int>("presses");
 
@@ -61,9 +54,7 @@ namespace WhiteKnuckleTogether {
         }
 
         private readonly struct Press {
-            /// <summary>This call raised the depth, so it lowers it again.</summary>
             public readonly bool Counted;
-            /// <summary>The outermost call of a press, which went ahead; it sends the press if one was taken.</summary>
             public readonly bool IsOuter;
             public readonly int Presses;
             public readonly bool On;
@@ -77,7 +68,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Host only: level scripting turned a button on or off, which everyone sees.</summary>
     [HarmonyPatch(typeof(CL_Button), nameof(CL_Button.SetInteractable))]
     internal sealed class ButtonSetInteractable_Patch {
         [UsedImplicitly]

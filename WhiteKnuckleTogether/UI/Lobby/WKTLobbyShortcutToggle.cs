@@ -4,18 +4,11 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// One shortcut in the lobby's list. A shortcut every player has unlocked shows its name, and the host ticks or unticks it
-    /// for the run. Any other shows as redacted and stays unticked, so nobody learns of a shortcut they have not found.
-    /// Clients see the host's choice and cannot change it. Iron Knuckle turns every shortcut off.
-    /// </summary>
     internal sealed class WKTLobbyShortcutToggle : MonoBehaviour {
-        /// <summary>Public so the game's clone of the lobby panel keeps it.</summary>
         public ShortcutId shortcutId;
         private Toggle? m_toggle;
         private TMP_Text? m_label;
 
-        /// <summary>Sets the toggle up before it is bound. Call right after adding the component.</summary>
         public void Configure(ShortcutId id) => shortcutId = id;
 
         [UsedImplicitly]
@@ -52,11 +45,8 @@ namespace WhiteKnuckleTogether {
 
         private void OnValueChanged(bool value) {
             var network = WKT.Instance.Network;
-            // Only a choice the host can make counts. The binder also reports the shown state when it binds, which is
-            // unticked for a redacted shortcut or under Iron Knuckle, and must not untick it for good.
             if (network.Mode != NetworkMode.Host || m_toggle == null || !m_toggle.interactable) return;
             network.SetLobbyShortcutTicked(shortcutId, value);
-            // The host can only tick what every player has unlocked, so the shown state always follows the lobby's.
             Show();
         }
 

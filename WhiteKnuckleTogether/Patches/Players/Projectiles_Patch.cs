@@ -6,7 +6,6 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Finds a method on <see cref="Projectile"/> and every override of it.</summary>
     internal static class ProjectileTargets {
         public static List<MethodBase> Find(string name, Type[] parameters) {
             var targets = new List<MethodBase>();
@@ -21,7 +20,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>When an enemy fires on the machine simulating it, everyone else shows the same shot from their puppet.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class ProjectileInitialize_Patch {
         public static readonly Type[] Parameters = { typeof(Vector3), typeof(GameEntity), typeof(Item) };
@@ -36,10 +34,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A client's copy of a host enemy's shot hits only the client's own player, whose machine decides that hit. Anything else
-    /// it hits is the host's shot to decide.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class VisualProjectileDamage_Patch {
         public static readonly Type[] Parameters = { typeof(Damageable), typeof(Damageable.DamageInfo) };
@@ -56,12 +50,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// The host's enemy shots pass through remote players: each player's own copy of the shot decides whether it hits them.
-    /// This also keeps shots that knock players off their holds from looking for a player the stand-in does not have. Other
-    /// players' shots shown here never hit anything: the shooter's own shot does. A copy of an enemy's shot only hits the
-    /// local player, so it does not push or set off anything else a second time.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class HostProjectileProxyHit_Patch {
         public static readonly Type[] Parameters = {
@@ -87,10 +75,6 @@ namespace WhiteKnuckleTogether {
             collider != null && collider.GetComponentInParent<ENT_Player>() is { } player && player == ENT_Player.playerObject;
     }
 
-    /// <summary>
-    /// The host's enemy shots fly on through remote players' stand-ins rather than stopping or sticking in them: each player's
-    /// own copy of the shot lands on them.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class HostProjectileProxyStop_Patch {
         public static readonly Type[] Parameters = { typeof(RaycastHit), typeof(ObjectTagger), typeof(bool), typeof(bool) };
@@ -103,11 +87,6 @@ namespace WhiteKnuckleTogether {
             WKTWorldSync.Instance is not { IsHost: true } || WKTPlayerShots.IsCosmetic(__instance) || !WKTPlayerProxy.IsProxyCollider(__0.collider);
     }
 
-    /// <summary>
-    /// Throwing scissors (since v0.70) flies them as a boomerang that comes back to the thrower's bag. Everyone else is shown
-    /// the throw (see <see cref="WKTPlayerShots"/>), and the drop the game makes to hide the thrown scissors stays the
-    /// thrower's own: shared, it left a pair anyone could take while the thrower got theirs back.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(HandItem_Scissors), nameof(HandItem_Scissors.Throw))]
     internal sealed class ScissorsThrow_Patch {
         [UsedImplicitly]
@@ -120,7 +99,6 @@ namespace WhiteKnuckleTogether {
         private static void Finalizer() => WKTPlayerShots.Throwing = null;
     }
 
-    /// <summary>See <see cref="ScissorsThrow_Patch"/>.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile), nameof(Projectile.CreateAndShootProjectile))]
     internal sealed class ScissorsThrowShot_Patch {
         [UsedImplicitly]
@@ -130,14 +108,12 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Another player's boomerang shown here flies back to them, never into the local player's bag.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile_Boomerang), "ReturnUpdate")]
     internal sealed class CosmeticBoomerangReturn_Patch {
         [UsedImplicitly]
         private static bool Prefix(Projectile_Boomerang __instance) => WKTPlayerShots.BeforeBoomerangReturn(__instance);
     }
 
-    /// <summary>The local player firing a hand item shows the shot to everyone else.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class PlayerShot_Patch {
         public static IEnumerable<MethodBase> GetTargets() {

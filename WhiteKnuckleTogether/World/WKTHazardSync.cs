@@ -3,85 +3,35 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
-using JetBrains.Annotations;
 using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 using Object = UnityEngine.Object;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>What a hazard call does on the machines it is replayed on.</summary>
     public enum WKTHazardCall : byte {
-        /// <summary>A rising death wall starts (<c>DEN_DeathwallManager.StartIfNoneActive</c>).</summary>
         DeathwallStart,
-        /// <summary>A lightning discharge strikes (<c>ENV_LightningDischarge.Discharge</c>).</summary>
         LightningStrike,
-        /// <summary>A flashflower flashes (<c>ENV_Flashflower.StartFlash</c>).</summary>
         FlowerFlash,
-        /// <summary>A signal orchid is killed (its <c>UT_Damage.Kill</c>), which grows its vine or drops its rope.</summary>
         OrchidKill,
-        /// <summary>A recycler destroys what it took (its <c>recycleEvent</c>: sparks, a shake and its sound).</summary>
         RecyclerRecycle,
-        /// <summary>A recycler pays out (its <c>cashEvent</c>: its sound).</summary>
         RecyclerCash,
-        /// <summary>A Rho altar takes an item (its <c>placeEvent</c>: its wait effect).</summary>
         AltarPlace,
-        /// <summary>A Rho altar refuses an item (its deny sound).</summary>
         AltarDeny,
-        /// <summary>A Rho altar's take counted (its receive sound and <c>recieveEvent</c>).</summary>
         AltarReceive,
-        /// <summary>A Rho altar trades, with the reward it picked (that reward's and its own <c>tradeEvent</c>, an accept sound).</summary>
         AltarTrade,
-        /// <summary>An item printer printed (<c>App_ItemPrinter.OnPurchaseUpgrade</c>), with the prints left in it.</summary>
         PrinterPrint,
-        /// <summary>
-        /// A world handhold that gives an item (<c>HandholdModule_GrantItemOnRelease</c>, such as the gantry's fuel cells) gave
-        /// it: used up, and gone if it goes once it gives. From a client, it asks the host for the item.
-        /// </summary>
         HandholdTaken,
-        /// <summary>A client asks the host for one of an item printer's prints, to print it.</summary>
         PrinterClaim,
-        /// <summary>The host's answer to a <see cref="PrinterClaim"/>: 1 when the print is the client's, 0 when none is left.</summary>
         PrinterAnswer,
-        /// <summary>The host's answer to a client's <see cref="HandholdTaken"/>: the handhold's item is theirs.</summary>
         HandholdGranted
     }
 
-    /// <summary>
-    /// Level hazards that act on their own, kept in step in a synced co-op run. Each is named by its content key (the same on
-    /// every machine) and a call:
-    /// <list type="bullet">
-    /// <item>Rising death walls (Delta Labs' lasers) start only once every living player has climbed past where they were
-    /// set off, then on every machine at once. A client never starts one by itself.</item>
-    /// <item>Lightning discharges strike when the host's timer says; clients' own timers never fire.</item>
-    /// <item>A flashflower flashes for everyone when it flashes for anyone looking at it.</item>
-    /// <item>A signal orchid killed by anyone dies for everyone, so its grabbable vine grows (or rope drops) everywhere. Kills
-    /// are remembered for players who join later and for levels built later.</item>
-    /// <item>Only the host's recyclers run (see <see cref="WKTRecyclers"/>), so each recycle and payout plays its effects on
-    /// every client's copy too, and the per-tag events that went off: what they show (a grub's gore and alarm, an explosion,
-    /// which hurts each player by their own copy) and the recycler stopping. Their drones and score stay the host's.</item>
-    /// <item>Only the host's Rho altars run (see <see cref="WKTRhoAltars"/>), so what each one shows and sounds plays on every
-    /// client's copy too. What it gives, its achievement and its flags stay the host's.</item>
-    /// <item>An item printer's prints are counted by the host: a client asks for one before printing and the host lends it
-    /// for <see cref="PRINT_LEASE_SECONDS"/>, so the last print is only ever printed once. Every machine keeps each printer's
-    /// count, for players who join later and printers built later.</item>
-    /// <item>A world handhold that gives an item once gives it to whoever reaches the host first: a client gets the item when
-    /// the host says it was theirs, and every copy is used up as the taker's was. The events of a handhold that is gone once
-    /// it gives (a fuel cell's grab counting toward the gantry fight) only count for its taker.</item>
-    /// </list>
-    /// Every machine runs a strike or flash itself, and each player is only hurt by their own copy (it runs in
-    /// <see cref="WKTSharedEffectScope"/>). Owned by <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTHazardSync {
-        /// <summary>How far below the highest living player the others must climb before a death wall they set off starts.</summary>
         public const float PASS_MARGIN = 4f;
-        /// <summary>A death wall waits at most this long for players who never come up.</summary>
         public const float PASS_TIMEOUT = 90f;
-        /// <summary>Signal orchid prefabs (<c>ENV_SignalOrchid_Blossom</c>, <c>ENV_SignalOrchid_RopeFlower</c>) start with this.</summary>
         public const string ORCHID_PREFIX = "ENV_SignalOrchid";
-        /// <summary>A print the host lent a client is given back if it is not printed in this time (the roaches ran out).</summary>
         public const float PRINT_LEASE_SECONDS = 10f;
-        /// <summary>A client asks the host again about a print or a grab whose answer has not come in this time.</summary>
         private const float c_answer_seconds = 3f;
         private static readonly MethodInfo? s_discharge = AccessTools.Method(typeof(ENV_LightningDischarge), "Discharge");
         private static readonly AccessTools.FieldRef<UT_Damage, bool> s_damageDead = AccessTools.FieldRefAccess<UT_Damage, bool>("dead");
@@ -99,20 +49,14 @@ namespace WhiteKnuckleTogether {
         private readonly List<PendingWall> m_pendingWalls = new();
         private readonly HashSet<ulong> m_killedOrchids = new();
         private readonly Dictionary<UT_Damage, bool> m_isOrchid = new();
-        /// <summary>The prints left in each keyed printer, as last decided (the game's own count only drops as a print finishes).</summary>
         private readonly Dictionary<ulong, int> m_printsLeft = new();
-        /// <summary>Host: the prints lent to clients, not yet printed.</summary>
         private readonly List<PrintLease> m_printLeases = new();
-        /// <summary>Host: who took each handhold that gives its item once.</summary>
         private readonly Dictionary<ulong, byte> m_grantTakers = new();
-        /// <summary>Client: grabs of handholds that give their item once, waiting for the host's word.</summary>
         private readonly Dictionary<ulong, PendingGrant> m_pendingGrants = new();
         private bool m_replaying;
-        /// <summary>Client: the print card waiting for the host's answer, and when it asked.</summary>
         private App_ItemPrinter_Card? m_claimCard;
         private ulong m_claimKey;
         private float m_claimSince;
-        /// <summary>Client: the printer whose print the host lent, and when.</summary>
         private ulong m_grantedPrint;
         private float m_grantedSince;
 
@@ -121,10 +65,6 @@ namespace WhiteKnuckleTogether {
             m_network = network;
         }
 
-        /// <summary>
-        /// Whether every living player passed a death wall's start: is beyond <paramref name="threshold"/> along the route, which
-        /// climbs for a <paramref name="direction"/> of 1 and goes down for -1 (the threshold then counts downward too). Pure.
-        /// </summary>
         public static bool AllPassed(ReadOnlySpan<float> livingHeights, float threshold, float direction = 1f) {
             foreach (var height in livingHeights) {
                 if (height * direction < threshold) return false;
@@ -132,7 +72,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>Which way a level's route goes: -1 when its exit is more than 1 m below its entrance, else 1. Pure.</summary>
         public static float RouteDirection(float entranceHeight, float exitHeight) => exitHeight < entranceHeight - 1f ? -1f : 1f;
 
         public void Clear() {
@@ -151,7 +90,6 @@ namespace WhiteKnuckleTogether {
 
         #region Death walls
 
-        /// <summary>A death wall is about to start. False holds it: the host starts it once everyone passed, clients only when told.</summary>
         public bool BeforeDeathwallStart(DEN_DeathwallManager manager) {
             if (m_replaying) return true;
             if (!m_sync.IsHost) return false;
@@ -159,7 +97,6 @@ namespace WhiteKnuckleTogether {
             foreach (var pending in m_pendingWalls) {
                 if (pending.Manager == manager) return false;
             }
-            // Players pass a wall's start by going up the route, or down it in a level that goes down (the Core's shafts).
             var direction = 1f;
             if (manager.GetComponentInParent<M_Level>(true) is { } level && level.GetLevelEntrance() is { } entrance && level.GetLevelExit() is { } exit)
                 direction = RouteDirection(entrance.position.y, exit.position.y);
@@ -167,7 +104,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>Host only: starts the death walls everyone has now passed.</summary>
         public void Update() {
             if (!m_sync.IsHost || m_pendingWalls.Count == 0) return;
             Span<float> heights = stackalloc float[WKTLobbyConsts.MAX_PLAYERS + 1];
@@ -185,7 +121,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>How far along the route the furthest living player is, as a height times <paramref name="direction"/>.</summary>
         private static float FurthestLivingHeight(float direction) {
             Span<float> heights = stackalloc float[WKTLobbyConsts.MAX_PLAYERS + 1];
             var count = LivingHeights(heights);
@@ -210,36 +145,23 @@ namespace WhiteKnuckleTogether {
 
         #region Strikes and flashes
 
-        /// <summary>A lightning discharge's own timer. False on clients: only the host's timer strikes, for everyone.</summary>
         public bool BeforeLightningTimer() => m_sync.IsHost;
 
-        /// <summary>Host only: the host's lightning is about to strike, so every client's does too.</summary>
         public void OnLightningStrike(ENV_LightningDischarge lightning) => Broadcast(lightning, WKTHazardCall.LightningStrike, null);
 
-        /// <summary>A flashflower is about to flash here. Flashes this machine started reach everyone else.</summary>
         public void OnFlowerFlash(ENV_Flashflower flower) {
             if (!m_replaying)
                 Broadcast(flower, WKTHazardCall.FlowerFlash, null);
         }
 
-        /// <summary>
-        /// Host only: a recycler destroyed what it took or paid out, so every client's copy shows it too. <paramref name="tags"/>
-        /// has a bit for each of its per-tag events that went off (see <see cref="RecycleTags"/>).
-        /// </summary>
         public void OnRecycler(ENV_Recycler recycler, WKTHazardCall call, byte tags = 0) => Broadcast(recycler, call, null, tags);
 
-        /// <summary>Host only: a Rho altar did something every client's copy shows too; a trade carries the reward it picked.</summary>
         public void OnAltar(ENV_RhoAltar altar, WKTHazardCall call, byte reward = 0) => Broadcast(altar, call, null, reward);
 
         #endregion
 
         #region Printers and grants
 
-        /// <summary>
-        /// The local player is about to print at <paramref name="printer"/>. False holds it back: the host prints only while a
-        /// print is left that it has not lent out, and a client asks the host first and prints <paramref name="card"/> again
-        /// once the host lends it one.
-        /// </summary>
         public bool BeforePrint(App_ItemPrinter_Card card, ENV_ItemPrinter printer) {
             if (m_replaying || !WKTContentSeeding.TryGetKey(printer, out var key)) return true;
             if (m_sync.IsHost) {
@@ -248,7 +170,6 @@ namespace WhiteKnuckleTogether {
                 return false;
             }
             var now = Time.unscaledTime;
-            // Half the lease: the host's started before its answer got here.
             if (m_grantedPrint == key && now - m_grantedSince < PRINT_LEASE_SECONDS / 2f) return true;
             if (m_claimCard != null && now - m_claimSince < c_answer_seconds) return false;
             m_claimCard = card;
@@ -258,7 +179,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>The local player printed at <paramref name="printer"/>: one print less, for everyone.</summary>
         public void OnPrinterPrint(ENV_ItemPrinter printer) {
             if (!WKTContentSeeding.TryGetKey(printer, out var key)) return;
             if (m_grantedPrint == key)
@@ -269,10 +189,6 @@ namespace WhiteKnuckleTogether {
         }
 
 
-        /// <summary>
-        /// Host only: the prints left that are not lent out. A lease, as <paramref name="lease"/> is, lasts
-        /// <see cref="PRINT_LEASE_SECONDS"/> from <see cref="PrintLease.Since"/>. Pure.
-        /// </summary>
         public static int AvailablePrints(int left, List<PrintLease> leases, ulong key, float now) {
             for (var i = leases.Count - 1; i >= 0; i--) {
                 if (now - leases[i].Since >= PRINT_LEASE_SECONDS)
@@ -287,7 +203,6 @@ namespace WhiteKnuckleTogether {
 
         private int PrintsLeft(ulong key, ENV_ItemPrinter printer) => m_printsLeft.TryGetValue(key, out var left) ? left : s_printsLeft(printer);
 
-        /// <summary>Host only: a client printed one of the prints it was lent, if it was lent one.</summary>
         private void EndLease(ulong key, byte player) {
             for (var i = 0; i < m_printLeases.Count; i++) {
                 if (m_printLeases[i].Key != key || m_printLeases[i].Player != player) continue;
@@ -298,10 +213,8 @@ namespace WhiteKnuckleTogether {
 
         private static byte ClampByte(int value) => (byte)Mathf.Clamp(value, 0, byte.MaxValue);
 
-        /// <summary>Whether a handhold gives its item once, after which nobody else can take it.</summary>
         public static bool GivesOnce(HandholdModule_GrantItemOnRelease grant) => grant.onlyOneHand || grant.destroyOnRelease;
 
-        /// <summary>Host only: whether <paramref name="player"/> may take what a handhold gives once. The first to ask takes it, for good.</summary>
         public bool TryTakeGrant(CL_Handhold handhold, byte player) {
             if (!WKTContentSeeding.TryGetKey(handhold, out var key)) return true;
             if (m_grantTakers.TryGetValue(key, out var taker)) return taker == player;
@@ -309,11 +222,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>
-        /// Host only: whether an event of <paramref name="owner"/> may run for <paramref name="player"/>. Not when it is a handhold
-        /// that is gone once grabbed and given (a fuel cell) that someone else took, or that already gave its item here (a
-        /// second hand grabbing it as it goes): the event counts once, for its taker.
-        /// </summary>
         public bool AllowsHandholdEvent(MonoBehaviour? owner, byte player) {
             if (owner is not CL_Handhold { modules: { } modules } handhold) return true;
             foreach (var module in modules) {
@@ -324,25 +232,18 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>
-        /// A handhold that gives its item once is about to give it to the local player. False holds it back: the host gives it
-        /// to whoever takes it first, so a client asks and gets it once the host says it is theirs.
-        /// </summary>
         public bool BeforeGiveItem(HandholdModule_GrantItemOnRelease grant, CL_Handhold handhold, ENT_Player player, ENT_Player.Hand hand) {
             if (m_replaying) return true;
             if (m_sync.IsHost) return m_network.LocalPlayer is not { } local || TryTakeGrant(handhold, local.Id);
             if (!WKTContentSeeding.TryGetKey(handhold, out var key)) return true;
-            // A grab already asked about waits for its answer; one never answered, such as across a change of host, asks again.
             if (m_pendingGrants.TryGetValue(key, out var pending) && Time.unscaledTime - pending.Since < c_answer_seconds) return false;
             m_pendingGrants[key] = new PendingGrant(grant, player, hand, Time.unscaledTime);
             Broadcast(handhold, WKTHazardCall.HandholdTaken, null);
             return false;
         }
 
-        /// <summary>Host only: a world handhold gave the host's player its item.</summary>
         public void OnHandholdTaken(CL_Handhold handhold) => Broadcast(handhold, WKTHazardCall.HandholdTaken, null);
 
-        /// <summary>A bit for each of a recycler's per-tag events (up to 8) that <paramref name="tagger"/> sets off, as the game picks them.</summary>
         public static byte RecycleTags(ENV_Recycler recycler, ObjectTagger? tagger) {
             byte tags = 0;
             if (tagger == null) return tags;
@@ -360,17 +261,14 @@ namespace WhiteKnuckleTogether {
 
         #region Orchids
 
-        /// <summary>Whether an object with this name is a signal orchid (or part of one): only their kills are shared.</summary>
         public static bool IsOrchidName(string name) => name.StartsWith(ORCHID_PREFIX, StringComparison.Ordinal);
 
-        /// <summary>Something here is about to be killed. A signal orchid this machine killed dies for everyone.</summary>
         public void OnDamageKill(UT_Damage damage) {
             if (m_replaying || !IsOrchid(damage) || !WKTContentSeeding.TryGetKey(damage, out var key)) return;
             m_killedOrchids.Add(key);
             Broadcast(damage, WKTHazardCall.OrchidKill, null);
         }
 
-        /// <summary>A level was keyed: orchids killed before it was built here die now, and its printers keep the prints left they were told of.</summary>
         public void OnLevelKeyed(M_Level level) {
             if (m_killedOrchids.Count > 0) {
                 level.GetComponentsInChildren(true, s_damageScratch);
@@ -389,7 +287,6 @@ namespace WhiteKnuckleTogether {
             s_printerScratch.Clear();
         }
 
-        /// <summary>Host only: tells a player who just joined which orchids are already dead, and what each printer has left.</summary>
         public void SendAll(WKTPlayer player) {
             foreach (var key in m_killedOrchids)
                 SendTo(player, key, WKTHazardCall.OrchidKill);
@@ -409,11 +306,6 @@ namespace WhiteKnuckleTogether {
             return isOrchid;
         }
 
-        /// <summary>
-        /// Kills an orchid as its own damage would, once: a dead one stays as it is, so its vine never grows twice. Its
-        /// <c>DamageEvent</c> fires first, as in <c>UT_Damage.Damage</c>: the rope flower in the safe room before the Nest drops
-        /// its rope from that event, not from its kill.
-        /// </summary>
         private static void KillOrchid(UT_Damage damage) {
             if (s_damageDead(damage)) return;
             s_damageDead(damage) = true;
@@ -424,7 +316,6 @@ namespace WhiteKnuckleTogether {
 
         #endregion
 
-        /// <summary>Whether a call carries a byte: a recycle's tags, a trade's reward, a printer's prints left or a claim's answer.</summary>
         private static bool CarriesByte(WKTHazardCall call) =>
             call is WKTHazardCall.RecyclerRecycle or WKTHazardCall.AltarTrade or WKTHazardCall.PrinterPrint or WKTHazardCall.PrinterAnswer;
 
@@ -456,7 +347,6 @@ namespace WhiteKnuckleTogether {
             byte tags = 0;
             if (CarriesByte(call) && !reader.TryGetByte(out tags)) return;
             if (m_sync.IsHost) {
-                // Only flashes, orchid kills, prints and grabs come from clients: the host decides walls and lightning.
                 if (sender.IsHost || call is not (WKTHazardCall.FlowerFlash or WKTHazardCall.OrchidKill or WKTHazardCall.PrinterPrint or
                         WKTHazardCall.HandholdTaken or WKTHazardCall.PrinterClaim)) return;
             }
@@ -465,7 +355,6 @@ namespace WhiteKnuckleTogether {
                 m_killedOrchids.Add(key);
             var hazard = Find(key, call);
             if (hazard == null) {
-                // A printer not built here yet starts with what it has left.
                 if (call == WKTHazardCall.PrinterPrint && !m_sync.IsHost)
                     m_printsLeft[key] = tags;
                 return;
@@ -485,7 +374,6 @@ namespace WhiteKnuckleTogether {
                         tags = ClampByte(left);
                         break;
                     case WKTHazardCall.HandholdTaken when hazard is CL_Handhold handhold:
-                        // Someone else took it first: their take already reached everyone, this one's copy goes with it.
                         if (!TryTakeGrant(handhold, sender.Id)) return;
                         SendTo(sender, key, WKTHazardCall.HandholdGranted);
                         break;
@@ -549,7 +437,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Client only: the host answered the local player's ask for a print, which prints now if it lent one.</summary>
         private void AnswerClaim(ENV_ItemPrinter printer, bool lent) {
             if (m_claimCard == null || !WKTContentSeeding.TryGetKey(printer, out var key) || key != m_claimKey) return;
             var card = m_claimCard;
@@ -563,7 +450,6 @@ namespace WhiteKnuckleTogether {
             card.PurchaseUpgrade();
         }
 
-        /// <summary>What giving its item does to a handhold, as <c>HandholdModule_GrantItemOnRelease.GiveItem</c> does it, without the item.</summary>
         private static void UseUpGrants(CL_Handhold handhold) {
             if (handhold.modules == null) return;
             foreach (var module in handhold.modules) {
@@ -576,10 +462,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Runs here the part of a recycler's per-tag events that went off on the host which only belongs to the recycler (see
-        /// <see cref="WKTEntityEvents.Sort"/>): what they show, and its own stopping. Its drone spawner and score stay the host's.
-        /// </summary>
         private static void RunRecycleEvents(ENV_Recycler recycler, byte tags) {
             for (var i = 0; i < recycler.recycleEvents.Count && i < 8; i++) {
                 if ((tags & (1 << i)) == 0) continue;
@@ -593,7 +475,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The hazard with this content key, found once by searching that hazard's type.</summary>
         private MonoBehaviour? Find(ulong key, WKTHazardCall call) {
             if (m_byKey.TryGetValue(key, out var known) && known != null) return known;
             MonoBehaviour[] candidates = call switch {
@@ -617,7 +498,6 @@ namespace WhiteKnuckleTogether {
             return m_byKey.TryGetValue(key, out known) ? known : null;
         }
 
-        /// <summary>A print the host lent a client, not yet printed.</summary>
         public readonly struct PrintLease {
             public readonly ulong Key;
             public readonly byte Player;
@@ -647,7 +527,6 @@ namespace WhiteKnuckleTogether {
         private readonly struct PendingWall {
             public readonly DEN_DeathwallManager Manager;
             public readonly float Threshold;
-            /// <summary>1 when the route climbs, -1 when it goes down (see <see cref="AllPassed"/>).</summary>
             public readonly float Direction;
             public readonly float Since;
 

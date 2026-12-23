@@ -3,40 +3,17 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// How another player holds an item. Items have no held model, only the one that lies in the world, turned whichever way
-    /// it was built, so the hold comes from the model's extent (its bounds in its own space) and what the item does:
-    /// <list type="bullet">
-    /// <item>A tool: its longest side runs up out of the fist, leaning forward <see cref="TILT"/> degrees like a raised hammer,
-    /// its second longest side facing forward, gripped <see cref="GRIP_FRACTION"/> of the way up from the bottom end.</item>
-    /// <item>Something fired or thrown (a gun, a rebar; its hand item shoots): its longest side points where the player looks,
-    /// gripped <see cref="AIM_GRIP_FRACTION"/> of the way from the back.</item>
-    /// <item>Anything near round (longest side under <see cref="COMPACT_RATIO"/> times the next): held by its middle.</item>
-    /// </list>
-    /// The model's own positive end goes on top or in front, except for the items in <see cref="s_reversed"/>. Checked against
-    /// every item in the game with <see cref="WKTAvatarPreview"/>.
-    /// </summary>
     internal static class WKTHeldItemPose {
-        /// <summary>How far the item leans forward from straight up, in degrees.</summary>
         public const float TILT = 25f;
-        /// <summary>Where the hand grips, as a fraction of the item's length from its bottom end.</summary>
         public const float GRIP_FRACTION = 0.2f;
-        /// <summary>Where the hand grips something aimed, as a fraction of its length from its back end.</summary>
         public const float AIM_GRIP_FRACTION = 0.3f;
-        /// <summary>Below this ratio of its two longest sides an item counts as round, and is held by its middle.</summary>
         public const float COMPACT_RATIO = 1.4f;
-        /// <summary>The game's scanner marks, hidden sprites on many items that are no part of their shape.</summary>
         private const string c_scan_marker = "Scan_Target";
         private const string c_target_circle = "Target_Circle";
-        /// <summary>
-        /// Items held the other way around: their negative end in front. A roped rebar's rope is tied at its model's negative
-        /// end, and the rope goes out ahead of the player, as it shows in their own hand. The handgun's barrel is at its negative end.
-        /// </summary>
         private static readonly HashSet<string> s_reversed = new(StringComparer.OrdinalIgnoreCase) { "Item_RebarRope", "Item_RebarRope_Holiday", "Item_Handgun" };
         private static readonly Dictionary<string, Bounds?> s_shapes = new(StringComparer.OrdinalIgnoreCase);
         private static readonly List<Renderer> s_renderers = new();
 
-        /// <summary>Turns and places <paramref name="model"/> (a copy of <paramref name="prefab"/>'s world model) in its holder, the hand.</summary>
         public static void Apply(string prefabName, Item_Object prefab, Transform model) {
             if (!s_shapes.TryGetValue(prefabName, out var shape)) {
                 shape = TryMeasure(prefab.gameObject, out var measured) ? measured : null;
@@ -49,20 +26,11 @@ namespace WhiteKnuckleTogether {
             model.localPosition = position;
         }
 
-        /// <summary>
-        /// The rotation and position in the hand's space (forward is where the player looks, up is up) of a model with
-        /// <paramref name="shape"/>, so that its grip point sits on the hand.
-        /// </summary>
         public static void GetHold(Bounds shape, bool aimed, out Quaternion rotation, out Vector3 position) =>
             GetHold(shape, aimed, false, out rotation, out position);
 
-        /// <summary>Whether <paramref name="prefabName"/> is held with its model's negative end in front (see <see cref="s_reversed"/>).</summary>
         public static bool IsReversed(string prefabName) => s_reversed.Contains(prefabName);
 
-        /// <summary>
-        /// As <see cref="GetHold(Bounds, bool, out Quaternion, out Vector3)"/>; <paramref name="reversed"/> puts the model's negative
-        /// end in front or on top instead, turning it around its second side.
-        /// </summary>
         public static void GetHold(Bounds shape, bool aimed, bool reversed, out Quaternion rotation, out Vector3 position) {
             var size = shape.size;
             var center = shape.center;
@@ -73,7 +41,6 @@ namespace WhiteKnuckleTogether {
             var sourceLong = reversed ? -Axis(longAxis) : Axis(longAxis);
             var sourceSecond = Axis(secondAxis);
             if (aimed) {
-                // Pointing where the player looks, its second side standing up.
                 rotation = FromBases(sourceSecond, sourceLong, Vector3.up, Vector3.forward);
             }
             else {
@@ -83,12 +50,10 @@ namespace WhiteKnuckleTogether {
                 rotation = FromBases(sourceLong, sourceSecond, targetUp, targetForward);
             }
             var gripPoint = center;
-            // Measured from the end that goes behind or below.
             gripPoint[longAxis] = center[longAxis] + (reversed ? 1f : -1f) * length * (0.5f - grip);
             position = -(rotation * gripPoint);
         }
 
-        /// <summary>Measures a prefab's renderers in its own space without instantiating it. False if it has none.</summary>
         public static bool TryMeasure(GameObject prefab, out Bounds shape) {
             shape = default;
             var root = prefab.transform;
@@ -108,7 +73,6 @@ namespace WhiteKnuckleTogether {
                             bounds = filter.sharedMesh.bounds;
                             break;
                         case SkinnedMeshRenderer skinned when skinned.sharedMesh != null:
-                            // Drawn around its root bone, posed: its own bounds in that bone's space say where it shows.
                             bounds = skinned.localBounds;
                             if (skinned.rootBone != null)
                                 frame = skinned.rootBone;
@@ -143,7 +107,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The index of the largest component, skipping <paramref name="except"/>. Ties go to the earlier axis.</summary>
         private static int LargestAxis(Vector3 size, int except) {
             var best = -1;
             for (var i = 0; i < 3; i++) {
@@ -160,11 +123,9 @@ namespace WhiteKnuckleTogether {
             _ => Vector3.forward
         };
 
-        /// <summary>The rotation taking one up/forward pair of unit vectors onto another. Pure math, so it runs outside Unity too.</summary>
         public static Quaternion FromBases(Vector3 sourceUp, Vector3 sourceForward, Vector3 targetUp, Vector3 targetForward) {
             var sourceRight = Vector3.Cross(sourceUp, sourceForward);
             var targetRight = Vector3.Cross(targetUp, targetForward);
-            // R = T * S^T, with the bases as columns (right, up, forward).
             float M(int row, int column) =>
                 Component(targetRight, row) * Component(sourceRight, column) + Component(targetUp, row) * Component(sourceUp, column) +
                 Component(targetForward, row) * Component(sourceForward, column);

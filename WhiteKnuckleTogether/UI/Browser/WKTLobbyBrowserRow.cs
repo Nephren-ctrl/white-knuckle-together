@@ -5,12 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A lobby in the lobby browser: its name with the players in it below, then how many there are, the ping to the host,
-    /// and a Join button, or why it cannot be joined. A lobby that cannot be joined is greyed out.
-    /// </summary>
     internal sealed class WKTLobbyBrowserRow : MonoBehaviour {
-        // Sizes are in the menu canvas's units (1280 by 720).
         public const float HEIGHT = 56f;
         private const float c_padding = 14f;
         private const float c_spacing = 12f;
@@ -43,18 +38,15 @@ namespace WhiteKnuckleTogether {
                 m_join.onClick.AddListener(OnJoinClicked);
         }
 
-        /// <summary>A row with no lobby yet, for <see cref="WKTLobbyBrowser"/> to clone. Built under an inactive parent so nothing wakes up.</summary>
         public static WKTLobbyBrowserRow CreateTemplate(Transform parent, GameObject? buttonFab) {
             var rect = WKTUIBuild.CreateRect("Lobby Row", parent);
             rect.gameObject.AddComponent<LayoutElement>().preferredHeight = HEIGHT;
-            // A plain tint: the game's panel style is too faint to tell rows apart.
             var background = rect.gameObject.AddComponent<Image>();
             WKTUIBuild.CopyBackground(background, null);
             background.raycastTarget = false;
             var row = rect.gameObject.AddComponent<WKTLobbyBrowserRow>();
             row.m_group = rect.gameObject.AddComponent<CanvasGroup>();
             var detailsWidth = c_players_width + c_ping_width + c_action_width + c_spacing * 3f + c_padding;
-            // Each text's box must be taller than its line, or the ellipsis overflow hides the line altogether.
             row.m_name = WKTUIBuild.CreateText("Name", rect, c_name_font_size, Color.white, HorizontalAlignmentOptions.Left);
             Place(row.m_name.rectTransform, 0f, 0.4f, 1f, 1f, c_padding, -detailsWidth);
             row.m_name.verticalAlignment = VerticalAlignmentOptions.Bottom;
@@ -84,7 +76,6 @@ namespace WhiteKnuckleTogether {
             return row;
         }
 
-        /// <summary>Stretches <paramref name="rect"/> over part of the row's height, inset from its left and right ends.</summary>
         private static void Place(RectTransform rect, float minX, float minY, float maxX, float maxY, float left, float right) {
             rect.anchorMin = new Vector2(minX, minY);
             rect.anchorMax = new Vector2(maxX, maxY);
@@ -92,7 +83,6 @@ namespace WhiteKnuckleTogether {
             rect.offsetMax = new Vector2(right, 0f);
         }
 
-        /// <summary>A column of the row's full height, <paramref name="width"/> wide, ending <paramref name="right"/> from its right end.</summary>
         private static void PlaceRight(RectTransform rect, float right, float width) {
             rect.anchorMin = new Vector2(1f, 0f);
             rect.anchorMax = new Vector2(1f, 1f);
@@ -123,7 +113,6 @@ namespace WhiteKnuckleTogether {
                 m_group.alpha = joinable ? 1f : c_unjoinable_alpha;
         }
 
-        /// <summary>Joining is held back while another join is waiting for Steam.</summary>
         public void SetJoinInteractable(bool interactable) {
             if (m_join != null)
                 m_join.interactable = interactable;
@@ -148,7 +137,6 @@ namespace WhiteKnuckleTogether {
             return result;
         }
 
-        /// <summary>Why <paramref name="listing"/> cannot be joined, in a few words. Empty if it can.</summary>
         public static string FormatStatus(WKTLobbyListing listing) => listing.Status switch {
             WKTLobbyListingStatus.ModVersionMismatch => listing.ModVersion.Length > 0 ? "Needs v" + listing.ModVersion : "Other mod version",
             WKTLobbyListingStatus.GameVersionMismatch => "Other game version",

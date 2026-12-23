@@ -2,11 +2,6 @@ using System;
 using System.Collections;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Runs a coroutine with its own copy of a shared value, such as a field it reads and writes across frames. Each step
-    /// swaps the coroutine's copy in and the surrounding value back out, so coroutines running side by side never see each
-    /// other's writes.
-    /// </summary>
     internal sealed class WKTScopedValueEnumerator<T> : IEnumerator {
         private readonly IEnumerator m_inner;
         private readonly Func<T> m_get;

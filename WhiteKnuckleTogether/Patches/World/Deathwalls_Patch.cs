@@ -6,32 +6,24 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>A client's managers never move walls in levels: they follow the host's (see <see cref="WKTDeathwalls"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_DeathwallManager), "Update")]
     internal sealed class DeathwallManagerUpdate_Patch {
         [UsedImplicitly]
         private static bool Prefix(DEN_DeathwallManager __instance) => WKTDeathwalls.BeforeManagerUpdate(__instance);
     }
 
-    /// <summary>A wall already running is not started again in a multiplayer run (see <see cref="WKTDeathwalls"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_DeathwallManager), "StartDeathwall")]
     internal sealed class DeathwallStartOnce_Patch {
         [UsedImplicitly]
         private static bool Prefix(DEN_DeathwallManager __instance, DEN_Deathwall deathwall) => WKTDeathwalls.BeforeStart(__instance, deathwall);
     }
 
-    /// <summary>Every started wall in a level is followed (client) or sent (host) (see <see cref="WKTDeathwalls"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_Deathwall), nameof(DEN_Deathwall.OnDeathwallStart))]
     internal sealed class DeathwallStarted_Patch {
         [UsedImplicitly]
         private static void Postfix(DEN_Deathwall __instance) => WKTDeathwalls.OnStarted(__instance);
     }
 
-    /// <summary>
-    /// The host's walls catch up toward, slow down near, and are held back by the mass resist of whoever is furthest back
-    /// rather than the host's own player (see <see cref="WKTDeathwalls.ChasedLevel"/>, <see cref="WKTDeathwalls.ChasedPoint"/>
-    /// and <see cref="WKTDeathwalls.ChasedBuff"/>).
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_DeathwallManager), "UpdateDeathwallsInLevel")]
     internal sealed class DeathwallChase_Patch {
         private static readonly FieldInfo s_currentLevel = AccessTools.Field(typeof(WorldLoader.BranchInfo), nameof(WorldLoader.BranchInfo.currentLevel));
@@ -45,7 +37,6 @@ namespace WhiteKnuckleTogether {
             var list = new List<CodeInstruction>(instructions);
             var levelIndex = list.FindIndex(i => i.opcode == OpCodes.Ldfld && Equals(i.operand, s_currentLevel));
             if (levelIndex < 0) throw new InvalidOperationException("Found no current level read in DEN_DeathwallManager.UpdateDeathwallsInLevel.");
-            // The player's spot is the last value stored before it: Vector3 point = player != null ? player.transform.position : NaN.
             var pointIndex = list.FindLastIndex(levelIndex, IsStore);
             if (pointIndex < 0) throw new InvalidOperationException("Found no player spot in DEN_DeathwallManager.UpdateDeathwallsInLevel.");
             list[levelIndex] = new CodeInstruction(OpCodes.Call, s_chasedLevel).MoveLabelsFrom(list[levelIndex]);
@@ -67,7 +58,6 @@ namespace WhiteKnuckleTogether {
                    opcode == OpCodes.Stloc;
         }
 
-        /// <summary>The load of the local <paramref name="store"/> stores to.</summary>
         private static CodeInstruction LoadOf(CodeInstruction store) {
             var opcode = store.opcode;
             if (opcode == OpCodes.Stloc_0) return new CodeInstruction(OpCodes.Ldloc_0);

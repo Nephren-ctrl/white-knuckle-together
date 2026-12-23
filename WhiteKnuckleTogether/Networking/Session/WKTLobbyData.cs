@@ -4,16 +4,9 @@ using System.Globalization;
 using System.Text;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Parses Steam lobby data written by the host, and member data written by each player. Lobby data is untrusted, so
-    /// only exact names of defined values are accepted (no numbers, whitespace, case differences or comma separated
-    /// combinations), and lists are capped.
-    /// </summary>
     internal static class WKTLobbyData {
-        /// <summary>Steam starts the game with this argument followed by the lobby id when an invite launches it.</summary>
         private const string c_connect_lobby_arg = "+connect_lobby";
         private const char c_modifier_separator = ',';
-        /// <summary>Cosmetic ids come from cosmetic files, which may put commas in them but never line breaks.</summary>
         private const char c_id_separator = '\n';
         private const string c_default_lobby_name_suffix = "'s Lobby";
         private static readonly GamemodeId[] s_gamemodeIds = (GamemodeId[])Enum.GetValues(typeof(GamemodeId));
@@ -44,16 +37,10 @@ namespace WhiteKnuckleTogether {
         public static bool TryParsePlayerCollision(string? value, out PlayerCollisionId id) =>
             TryParseName(value, s_playerCollisionNames, s_playerCollisionIds, out id);
 
-        /// <summary>
-        /// Parses the host's comma separated modifier list into a <see cref="WKTRunStart.ModifierMask"/>. Unknown names
-        /// are skipped, so a list from a newer version still shows the modifiers this version knows.
-        /// </summary>
         public static ushort ParseModifierMask(string? value) => ParseNameMask(value, s_modifierNames, s_modifierBits);
 
-        /// <summary>Parses a comma separated shortcut list, written by <see cref="FormatShortcutMask"/>, into one bit per <see cref="ShortcutId"/>. Unknown names are skipped.</summary>
         public static byte ParseShortcutMask(string? value) => (byte)ParseNameMask(value, s_shortcutNames, s_shortcutBits);
 
-        /// <summary>The shortcuts in <paramref name="mask"/> as a comma separated list of their names.</summary>
         public static string FormatShortcutMask(byte mask, StringBuilder sb) {
             sb.Clear();
             for (var i = 0; i < s_shortcutNames.Length; i++) {
@@ -87,7 +74,6 @@ namespace WhiteKnuckleTogether {
             return mask;
         }
 
-        /// <summary>Adds every modifier set in <paramref name="mask"/> to <paramref name="modifiers"/>.</summary>
         public static void AddModifiers(ushort mask, ISet<ModifierId> modifiers) {
             foreach (var modifierId in s_modifierIds) {
                 if ((mask & WKTRunStart.GetModifierBit(modifierId)) != 0)
@@ -95,10 +81,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Joins up to <see cref="WKTLobbyConsts.MAX_VOICES"/> ids for <see cref="WKTLobbyConsts.KEY_VOICES"/>. Ids that are
-        /// empty, longer than <see cref="WKTLobbyConsts.MAX_VOICE_ID_LENGTH"/> or contain the separator are left out.
-        /// </summary>
         public static string FormatVoiceIds(IEnumerable<string> ids, StringBuilder sb) {
             sb.Clear();
             var count = 0;
@@ -114,10 +96,6 @@ namespace WhiteKnuckleTogether {
             return result;
         }
 
-        /// <summary>
-        /// Replaces <paramref name="ids"/> with the ids in <paramref name="value"/>, as <see cref="FormatVoiceIds"/> writes
-        /// them. Empty and overlong ids are skipped, and at most <see cref="WKTLobbyConsts.MAX_VOICES"/> are read.
-        /// </summary>
         public static void ParseVoiceIds(string? value, List<string> ids) {
             ids.Clear();
             if (value == null) return;
@@ -132,10 +110,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// <paramref name="value"/> on one line: control characters and runs of whitespace become one space, the ends are
-        /// trimmed and the rest is cut to <paramref name="maxLength"/>, never through a surrogate pair. Empty if nothing is left.
-        /// </summary>
         public static string SanitizeName(string? value, int maxLength) {
             if (string.IsNullOrEmpty(value)) return string.Empty;
             s_nameBuilder.Clear();
@@ -153,7 +127,6 @@ namespace WhiteKnuckleTogether {
                 }
                 s_nameBuilder.Append(c);
             }
-            // A high surrogate with no low one after it, from a broken string, is dropped too.
             if (s_nameBuilder.Length > 0 && char.IsHighSurrogate(s_nameBuilder[s_nameBuilder.Length - 1]))
                 s_nameBuilder.Length--;
             var result = s_nameBuilder.ToString();
@@ -161,7 +134,6 @@ namespace WhiteKnuckleTogether {
             return result;
         }
 
-        /// <summary>The name of a lobby the local player hosts: their own <paramref name="localName"/>, or "Name's Lobby".</summary>
         public static string GetLobbyName(string? localName, string personaName) {
             var name = SanitizeName(localName, WKTLobbyConsts.MAX_LOBBY_NAME_LENGTH);
             if (name.Length > 0) return name;
@@ -169,10 +141,6 @@ namespace WhiteKnuckleTogether {
                 WKTLobbyConsts.MAX_LOBBY_NAME_LENGTH);
         }
 
-        /// <summary>
-        /// Joins up to <see cref="WKTLobbyConsts.MAX_PLAYERS"/> player names for <see cref="WKTLobbyConsts.KEY_MEMBERS"/>, each
-        /// sanitized to <see cref="WKTLobbyConsts.MAX_MEMBER_NAME_LENGTH"/>. Names left empty are skipped.
-        /// </summary>
         public static string FormatMemberNames(IReadOnlyList<string> names, StringBuilder sb) {
             sb.Clear();
             var count = 0;
@@ -189,10 +157,6 @@ namespace WhiteKnuckleTogether {
             return result;
         }
 
-        /// <summary>
-        /// Replaces <paramref name="names"/> with the names in <paramref name="value"/>, as <see cref="FormatMemberNames"/> writes
-        /// them, sanitized again since lobby data is untrusted. At most <see cref="WKTLobbyConsts.MAX_PLAYERS"/> are read.
-        /// </summary>
         public static void ParseMemberNames(string? value, List<string> names) {
             names.Clear();
             if (value == null) return;
@@ -208,10 +172,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Whether a listed lobby can be joined, in the order the host's handshake checks: versions first, then whether a run
-        /// is under way, then room.
-        /// </summary>
         public static WKTLobbyListingStatus GetListingStatus(string? modVersion, string? gameVersion, bool inRun, int memberCount,
             int maxMembers, string localModVersion, string localGameVersion) {
             if (!string.Equals(modVersion, localModVersion, StringComparison.Ordinal))
@@ -220,21 +180,15 @@ namespace WhiteKnuckleTogether {
                 return WKTLobbyListingStatus.GameVersionMismatch;
             if (inRun)
                 return WKTLobbyListingStatus.InRun;
-            // Steam reports no limit as zero.
             var capacity = maxMembers > 0 ? Math.Min(maxMembers, WKTLobbyConsts.MAX_PLAYERS) : WKTLobbyConsts.MAX_PLAYERS;
             if (memberCount >= capacity)
                 return WKTLobbyListingStatus.Full;
             return WKTLobbyListingStatus.Joinable;
         }
 
-        /// <summary><paramref name="value"/> (below <see cref="WKTLobbyConsts.JOIN_CODE_COUNT"/>) as a join code, padded with leading zeros.</summary>
         public static string FormatJoinCode(int value) =>
             value.ToString("D" + WKTLobbyConsts.JOIN_CODE_LENGTH.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
-        /// <summary>
-        /// Whether <paramref name="value"/> is a join code: exactly <see cref="WKTLobbyConsts.JOIN_CODE_LENGTH"/> digits 0 to 9,
-        /// ignoring whitespace around them, as typed or pasted.
-        /// </summary>
         public static bool TryParseJoinCode(string? value, out string code) {
             code = string.Empty;
             if (value == null) return false;

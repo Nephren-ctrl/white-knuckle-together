@@ -4,21 +4,12 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>What an item effect message plays.</summary>
     public enum WKTItemEffectKind : byte {
         Sound,
         Particle,
         Tracer
     }
 
-    /// <summary>
-    /// The sounds and particles of the local player's items, shown to every other player where they happened: a gun's shot
-    /// and muzzle flash, eating, an injector, a grub's squelch, an artifact's hum. The game plays them from the item in the
-    /// local player's hand (its own code, or its clip handler from an animation event); while that runs, what it plays
-    /// through <c>AudioManager</c> and <c>FXManager</c>, or its clip handler's own audio sources, is recorded and sent through
-    /// the host. Others play the sounds in 3D at that spot, even ones the game plays flat for the player holding the item.
-    /// Owned by <see cref="WKTPlayerSync"/>.
-    /// </summary>
     internal sealed class WKTItemEffects {
         public const int MAX_NAME_LENGTH = 96;
         private const float c_clip_index_interval = 10f;
@@ -30,7 +21,6 @@ namespace WhiteKnuckleTogether {
         public WKTItemEffects(WKTNetwork network) => m_network = network;
 
         public static WKTItemEffects? Instance { get; set; }
-        /// <summary>Open while the local player's item plays its effects, which are then sent.</summary>
         public static int Depth { get; private set; }
         public static bool IsRecording => Depth > 0 && Instance != null;
 
@@ -43,7 +33,6 @@ namespace WhiteKnuckleTogether {
 
         public static void Reset() => Depth = 0;
 
-        /// <summary>Stops recording for a while, such as while an enemy hit by the item plays its own (already shared) sound. Returns what <see cref="Resume"/> restores.</summary>
         public static int Suspend() {
             var depth = Depth;
             Depth = 0;
@@ -121,7 +110,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>A loaded audio clip by name, looked up again at most every few seconds for names not found yet.</summary>
         private static AudioClip? FindClip(string name) {
             if (s_clips.TryGetValue(name, out var clip) && clip != null) return clip;
             if (Time.unscaledTime < s_nextClipIndex && s_missingClips.Contains(name)) return null;

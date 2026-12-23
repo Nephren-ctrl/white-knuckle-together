@@ -8,10 +8,6 @@ using HarmonyLib;
 using Mono.Cecil;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Finds what the mod uses from the game that the installed game no longer has. A game update can rename or remove a
-    /// member while every patch still applies; the mod then only fails once that code runs, singleplayer included.
-    /// </summary>
     internal static class WKTGameCompatibility {
         private const byte c_nullable_flag = 2;
 
@@ -22,7 +18,6 @@ namespace WhiteKnuckleTogether {
 
         public static void FindUnresolvedReferences(string modPath, IEnumerable<string> searchDirectories, List<string> missing) {
             using var resolver = new DefaultAssemblyResolver();
-            // The defaults include the working directory, which is the game folder: it can hold a stray Assembly-CSharp.dll.
             foreach (var directory in resolver.GetSearchDirectories())
                 resolver.RemoveSearchDirectory(directory);
             foreach (var directory in searchDirectories)
@@ -33,7 +28,6 @@ namespace WhiteKnuckleTogether {
                 if (TryResolve(type) == null)
                     missing.Add(type.FullName);
             foreach (var member in module.GetMemberReferences()) {
-                // Multidimensional array methods are made by the runtime and have no definition to find.
                 if (member.DeclaringType is ArrayType) continue;
                 if (TryResolve(member) == null)
                     missing.Add(member.FullName);
@@ -49,7 +43,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        // Members looked up by name run in static initializers: a missing one throws there or is left null.
         private static void FindFailedLookups(Assembly mod, List<string> missing) {
             foreach (var type in AccessTools.GetTypesFromAssembly(mod)) {
                 if (type.ContainsGenericParameters) continue;

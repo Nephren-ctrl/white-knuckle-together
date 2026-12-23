@@ -3,15 +3,8 @@ using HarmonyLib;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The world keeps going for everyone else in a multiplayer run, so the pause menu cannot stop time there. It opens
-    /// over the running game instead, and while it is open the local player's controls read as idle: no moving, looking,
-    /// jumping, crouching or using items. Hands keep the grip they had when it opened, so opening it while hanging never
-    /// drops anyone. Menu navigation stays live. Singleplayer pauses exactly as before.
-    /// </summary>
     internal static class WKTMultiplayerPause {
         private const int c_hand_count = 2;
-        /// <summary>The buttons the pause menu itself is driven with.</summary>
         private static readonly string[] s_menuButtons = { "Pause", "UIBackButton", "Cancel" };
         private static readonly AccessTools.FieldRef<InputManager, List<InputManager.ButtonInput>?> s_buttonInputs =
             AccessTools.FieldRefAccess<InputManager, List<InputManager.ButtonInput>?>("buttonInputs");
@@ -19,15 +12,9 @@ namespace WhiteKnuckleTogether {
             AccessTools.FieldRefAccess<InputManager, List<InputManager.VectorInput>?>("vectorInputs");
         private static readonly InputManager.ButtonInput?[] s_handButtons = new InputManager.ButtonInput?[c_hand_count];
         private static readonly bool[] s_handPressed = new bool[c_hand_count];
-        /// <summary>Whether the hands' grip was taken for the menu that is open.</summary>
         private static bool s_holdsHands;
-        /// <summary>
-        /// The frame the menu was last closed. The key that closes it also asks the game to pause, which must not open it
-        /// again in the same frame.
-        /// </summary>
         private static int s_closedFrame = -1;
 
-        /// <summary>The menu is open over a multiplayer run that keeps going.</summary>
         public static bool IsOpen {
             get {
                 var gameManager = CL_GameManager.gMan;
@@ -38,10 +25,6 @@ namespace WhiteKnuckleTogether {
 
         private static bool IsMultiplayerRun => WKT.InstanceOrNull != null && WKT.InstanceOrNull.Network.IsMultiplayerRun;
 
-        /// <summary>
-        /// In a multiplayer run, opens the pause menu like the game does, but without stopping time, sound or the world,
-        /// and returns true: the game's own pause must not run. Returns false otherwise.
-        /// </summary>
         public static bool TryOpen(CL_GameManager gameManager) {
             if (!IsMultiplayerRun) return false;
             if (gameManager.pauseMenu == null || gameManager.pauseMenu.activeSelf || Time.frameCount == s_closedFrame) return true;
@@ -51,14 +34,8 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>Call after the game closed its pause menu.</summary>
         public static void OnClosed() => s_closedFrame = Time.frameCount;
 
-        /// <summary>
-        /// Call after <paramref name="input"/> read this frame's input. While the menu is open, gameplay input reads as idle.
-        /// While the chat has the keyboard, every button reads as idle, menu buttons too, so typing never moves, pauses or
-        /// clicks anything.
-        /// </summary>
         public static void FilterInput(InputManager input) {
             var chat = WKTChat.OwnsKeyboard;
             if (!IsOpen && !chat) {
@@ -79,7 +56,6 @@ namespace WhiteKnuckleTogether {
                 ClearVector(vector);
         }
 
-        /// <summary>Makes every gameplay button and vector of <paramref name="input"/> read as idle this frame. Menu buttons stay live.</summary>
         public static void ClearGameplayInput(InputManager input) {
             var buttons = s_buttonInputs(input);
             if (buttons != null) {
@@ -95,10 +71,6 @@ namespace WhiteKnuckleTogether {
                 ClearVector(vector);
         }
 
-        /// <summary>
-        /// Whether this frame's look input was cleared. A controller's gyro (since v0.70) turns the view from outside the
-        /// game's inputs, after they update, so it is cleared then too (see <c>InputManagerGyro_Patch</c>).
-        /// </summary>
         public static bool IsLookCleared { get; set; }
 
         private static void ClearVector(InputManager.VectorInput vector) {
@@ -108,7 +80,6 @@ namespace WhiteKnuckleTogether {
             vector.Pressed = vector.Down = vector.Up = false;
         }
 
-        /// <summary>Takes each hand's button as it is now, which keeps grabbing for as long as the menu is open.</summary>
         private static void HoldHands() {
             s_holdsHands = true;
             var hands = ENT_Player.playerObject == null ? null : ENT_Player.playerObject.hands;
@@ -119,10 +90,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// The menu closed. A hand button let go while it was open never sent its release, so an item in use (a held fire,
-        /// a placed piton) stayed in use and could not be dropped until clicked again: the release is sent now.
-        /// </summary>
         private static void ReleaseHands() {
             s_holdsHands = false;
             for (var i = 0; i < c_hand_count; i++) {

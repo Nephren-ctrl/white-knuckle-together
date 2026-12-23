@@ -7,29 +7,11 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The Delta Labs ladder secret in a synced run (see GAME_INTERNALS.md, "Ladder secret"):
-    /// <list type="bullet">
-    /// <item>The way in is a vent closed off by a plain blocker that only a teleport (a blink eye, an artifact) gets past.
-    /// When a player teleports through one, that blocker, and only that one, is removed for everyone with the game's vent
-    /// hit sound and some debris, so players without a teleport can follow. Entering the ladder then gathers the group like
-    /// any branch (<see cref="WKTGatherCheck"/>).</item>
-    /// <item>The ladder's nightmare attacks whoever falls too far. Its attack is shared: on every machine it flies at the
-    /// player who fell, and kills any local player it touches on the way, so one player's slip can take down those below
-    /// them unless they dodge it.</item>
-    /// </list>
-    /// Owned by <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTLadderSecret {
-        /// <summary>The blockers' object names, exact. Nothing else is ever removed.</summary>
         public static readonly string[] BLOCKER_NAMES = { "SecretVentBlocker", "L_VentBlocker_Eye" };
-        /// <summary>The game's nightmare kills within this distance (<c>DEN_LadderNightmare.Attack</c>).</summary>
         public const float KILL_DISTANCE = 3f;
-        /// <summary>How fast the nightmare flies at its victim, in m/s (<c>DEN_LadderNightmare.Attack</c>).</summary>
         public const float ATTACK_SPEED = 20f;
-        /// <summary>How far around a teleport's path blockers are looked for.</summary>
         public const float SCAN_RADIUS = 0.75f;
-        /// <summary>A second attack this soon after one is the same attack, reported by another machine.</summary>
         public const float ATTACK_DEBOUNCE = 5f;
         private const string c_attack_sound = "nightmare:attack";
         private const string c_death_type = "laddernightmare";
@@ -43,7 +25,6 @@ namespace WhiteKnuckleTogether {
         private static AudioClip[]? s_ventClips;
         private readonly WKTWorldSync m_sync;
         private readonly WKTNetwork m_network;
-        /// <summary>Opened blockers: their level's key and path under it.</summary>
         private readonly HashSet<(ulong Level, string Path)> m_opened = new();
         private byte m_victim;
         private bool m_hasVictim;
@@ -64,13 +45,8 @@ namespace WhiteKnuckleTogether {
 
         #region Vent
 
-        /// <summary>Whether an object name is a ladder vent blocker's.</summary>
         public static bool IsBlockerName(string name) => Array.IndexOf(BLOCKER_NAMES, name) >= 0;
 
-        /// <summary>
-        /// Of candidate blockers' bounds, the one a teleport from <paramref name="from"/> to <paramref name="to"/> went
-        /// through, or else the one nearest its path; -1 for none.
-        /// </summary>
         public static int PickBlocker(Vector3 from, Vector3 to, IReadOnlyList<Bounds> candidates) {
             var best = -1;
             var bestDistance = float.PositiveInfinity;
@@ -86,7 +62,6 @@ namespace WhiteKnuckleTogether {
             return best;
         }
 
-        /// <summary>Whether the segment from <paramref name="from"/> to <paramref name="to"/> touches the box (slab test).</summary>
         public static bool SegmentHits(Vector3 from, Vector3 to, Vector3 min, Vector3 max) {
             var enter = 0f;
             var exit = 1f;
@@ -118,7 +93,6 @@ namespace WhiteKnuckleTogether {
             return Vector3.Distance(point, from + path * t);
         }
 
-        /// <summary>The local player teleported: a ladder vent blocker they went through opens for everyone.</summary>
         public void OnLocalTeleport(Vector3 from, Vector3 to) {
             var count = Physics.OverlapCapsuleNonAlloc(from, to, SCAN_RADIUS, s_overlaps, ~0, QueryTriggerInteraction.Collide);
             for (var i = 0; i < count; i++) {
@@ -156,7 +130,6 @@ namespace WhiteKnuckleTogether {
             Open(level, path, true);
         }
 
-        /// <summary>A level was keyed: blockers opened before it was built here are gone from it too, quietly.</summary>
         public void OnLevelKeyed(M_Level level, ulong levelKey) {
             foreach (var opened in m_opened) {
                 if (opened.Level == levelKey)
@@ -164,7 +137,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Host only: tells a player who just joined which blockers are open.</summary>
         public void SendAll(WKTPlayer player) {
             foreach (var opened in m_opened) {
                 var writer = m_network.BeginMessage(WKTMessageId.VentOpened);
@@ -175,7 +147,6 @@ namespace WhiteKnuckleTogether {
         }
 
         private void Open(ulong levelKey, string path, bool loud) {
-            // Blockers are only ever found by name, so a path not ending in one is not one: nothing else can be removed.
             if (!IsBlockerName(LastName(path)) || !m_opened.Add((levelKey, path))) return;
             if (WKTContentSeeding.TryGetLevel(levelKey, out var level) && level != null)
                 Remove(level, path, loud);
@@ -191,7 +162,6 @@ namespace WhiteKnuckleTogether {
                 PlayBreak(center);
         }
 
-        /// <summary>The game's vent hit sound and some debris where the blocker was.</summary>
         private static void PlayBreak(Vector3 position) {
             var clip = GetVentClip();
             if (clip != null)
@@ -212,7 +182,6 @@ namespace WhiteKnuckleTogether {
             return s_ventClips.Length > 0 ? s_ventClips[UnityEngine.Random.Range(0, s_ventClips.Length)] : null;
         }
 
-        /// <summary>A blocker's level key and path below the level, which name it on every machine (it has no script to key).</summary>
         private static bool TryGetAddress(GameObject blocker, out ulong levelKey, out string path) {
             levelKey = 0;
             path = string.Empty;
@@ -240,14 +209,9 @@ namespace WhiteKnuckleTogether {
 
         #region Nightmare
 
-        /// <summary>
-        /// The nightmare's frame. False runs this machine's shared attack instead of the game's: at the victim, killing any
-        /// local player it touches. Before an attack, the game's own update runs, and its attack starting is told to everyone.
-        /// </summary>
         public bool BeforeNightmareUpdate(DEN_LadderNightmare nightmare) {
             if (!Nightmare.Attacking(nightmare)) return true;
             if (!m_hasVictim) {
-                // The game started an attack here this frame: the local player fell.
                 var local = m_network.LocalPlayer;
                 if (local == null) return true;
                 StartAttack(nightmare, local.Id, false);
@@ -295,7 +259,6 @@ namespace WhiteKnuckleTogether {
             WKT.Instance.Logger.LogInfo($"The ladder nightmare attacks player {victim}.");
         }
 
-        /// <summary>The game's attack, aimed at the victim wherever they are, and deadly to every local player on its way.</summary>
         private void FlyAtVictim(DEN_LadderNightmare nightmare) {
             nightmare.playerOffset = 0f;
             var victimAlive = TryGetVictimPosition(out var target);
@@ -309,7 +272,6 @@ namespace WhiteKnuckleTogether {
             var local = ENT_Player.playerObject;
             if (local != null && !local.dead && Vector3.Distance(transform.position, local.transform.position) < KILL_DISTANCE)
                 local.Kill(c_death_type);
-            // The victim is gone and the nightmare reached where they were: it goes back to lurking.
             if (!victimAlive && toTarget.sqrMagnitude < KILL_DISTANCE * KILL_DISTANCE)
                 EndAttack(nightmare);
         }
@@ -335,12 +297,10 @@ namespace WhiteKnuckleTogether {
 
         #endregion
 
-        /// <summary>The nightmare's private state, bound on first use.</summary>
         private static class Nightmare {
             public static readonly AccessTools.FieldRef<DEN_LadderNightmare, bool> Attacking = AccessTools.FieldRefAccess<DEN_LadderNightmare, bool>("attacking");
             public static readonly AccessTools.FieldRef<DEN_LadderNightmare, UT_AudioClipHandler> ClipHandler =
                 AccessTools.FieldRefAccess<DEN_LadderNightmare, UT_AudioClipHandler>("clipHandler");
-            /// <summary>The game's <c>DEN_LadderNightmare.instance</c>: the last nightmare to start.</summary>
             public static readonly FieldInfo? Instance = AccessTools.Field(typeof(DEN_LadderNightmare), "instance");
         }
     }

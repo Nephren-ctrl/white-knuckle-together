@@ -1,10 +1,6 @@
 using System;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Which creature types get which presenter, from what their own ticks show (see each presenter). Subtypes are listed
-    /// before their base types; a type not listed uses its nearest listed base type, if any.
-    /// </summary>
     internal static class WKTPresenterTable {
         public static readonly (Type EntityType, Func<GameEntity, WKTPuppetPresenterBase> Create)[] Factories = {
             (typeof(DEN_Face), entity => new WKTFacePresenter(entity)),
@@ -21,7 +17,6 @@ namespace WhiteKnuckleTogether {
             (typeof(DEN_Bloodbug), entity => new WKTFlierPresenter(entity)),
             (typeof(DEN_SlugGrub), entity => new WKTSlugGrubPresenter(entity)),
             (typeof(DEN_GantryTurret), entity => new WKTGantryTurretPresenter(entity)),
-            // Any other basic denizen aiming with turret segments, such as the Ravelin.
             (typeof(DEN_BasicDenizen), entity => new WKTTurretSegmentsPresenter(entity))
         };
     }

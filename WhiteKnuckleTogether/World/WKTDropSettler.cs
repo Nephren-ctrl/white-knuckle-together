@@ -2,19 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Host only: places an item a client dropped so it cannot fall out of the world. The client's sample was taken while
-    /// its copy was still growing in from a tenth of its size, often right against a surface, and the host spawns it at full
-    /// size at once, sometimes where the host has not loaded the level's floor yet. So the host's copy is pushed out of
-    /// whatever it starts inside, sweeps its path (continuous collision) while it settles, and waits, held still, until
-    /// there is ground under it.
-    /// </summary>
     internal sealed class WKTDropSettler {
-        /// <summary>How long a dropped item sweeps its path before it goes back to its own collision mode.</summary>
         public const double SWEEP_SECONDS = 2d;
-        /// <summary>The longest a dropped item is held still waiting for ground under it before it is let fall anyway.</summary>
         public const double GROUND_WAIT_SECONDS = 10d;
-        /// <summary>How far below a dropped item the ground must be for it to fall.</summary>
         public const float GROUND_PROBE = 200f;
         private const int c_depenetration_passes = 3;
         private const int c_max_overlaps = 16;
@@ -26,7 +16,6 @@ namespace WhiteKnuckleTogether {
 
         private int WorldMask => m_worldMask >= 0 ? m_worldMask : m_worldMask = LayerMask.GetMask(s_worldLayers);
 
-        /// <summary>Places a just spawned drop. <paramref name="velocity"/> is the client's throw, applied once it may fall.</summary>
         public void Place(Rigidbody body, bool kinematic, Vector3 velocity, double now) {
             Depenetrate(body);
             if (kinematic) return;
@@ -65,7 +54,6 @@ namespace WhiteKnuckleTogether {
         private bool HasGround(Vector3 position) =>
             Physics.Raycast(position, Vector3.down, GROUND_PROBE, WorldMask, QueryTriggerInteraction.Ignore);
 
-        /// <summary>Moves the item out of the world geometry its colliders start inside.</summary>
         private void Depenetrate(Rigidbody body) {
             body.GetComponentsInChildren(false, m_colliders);
             try {
@@ -100,7 +88,6 @@ namespace WhiteKnuckleTogether {
             public readonly Rigidbody Body;
             public readonly CollisionDetectionMode Mode;
             public readonly double SpawnedAt;
-            /// <summary>When it was let fall, or -1 while held still for ground under it.</summary>
             public readonly double ReleasedAt;
             public readonly Vector3 Velocity;
 

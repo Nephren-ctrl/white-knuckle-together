@@ -3,7 +3,6 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>A local teleport through a ladder vent blocker opens it for everyone (see <see cref="WKTLadderSecret"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class LadderVentTeleport_Patch {
         [UsedImplicitly]
@@ -22,7 +21,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>The ladder nightmare's attack is shared: at whoever fell, deadly to anyone in its way (see <see cref="WKTLadderSecret"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_LadderNightmare), "Update")]
     internal sealed class LadderNightmare_Patch {
         [UsedImplicitly]

@@ -3,11 +3,6 @@ using Steamworks.Data;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Each player's round trip to the host, in milliseconds, for the lobby's player list. The host measures every
-    /// connection and sends the table to everyone every few seconds; the host itself shows 0. Unknown is
-    /// <see cref="UNKNOWN"/>.
-    /// </summary>
     internal sealed class WKTPings {
         public const ushort UNKNOWN = ushort.MaxValue;
         public const float SEND_INTERVAL = 2f;
@@ -20,7 +15,6 @@ namespace WhiteKnuckleTogether {
             Clear();
         }
 
-        /// <summary>Raised when new pings arrived or were measured.</summary>
         public event Action? Changed;
 
         public ushort Get(byte playerId) => m_pings[playerId];
@@ -31,13 +25,10 @@ namespace WhiteKnuckleTogether {
             m_nextSend = 0f;
         }
 
-        /// <summary>A ping as shown: whole milliseconds, capped, or none when unknown.</summary>
         public static string Format(ushort ping) => ping == UNKNOWN ? string.Empty : ping >= 999 ? "999+ ms" : ping + " ms";
 
-        /// <summary>Clamps a measured ping into what is sent; negative (unknown) becomes <see cref="UNKNOWN"/>.</summary>
         public static ushort Clamp(int ping) => ping < 0 ? UNKNOWN : (ushort)Math.Min(ping, UNKNOWN - 1);
 
-        /// <summary>Host only: measures every client's connection and sends the table, every <see cref="SEND_INTERVAL"/> seconds.</summary>
         public void Update(float time) {
             if (m_network.Mode != NetworkMode.Host || time < m_nextSend) return;
             m_nextSend = time + SEND_INTERVAL;

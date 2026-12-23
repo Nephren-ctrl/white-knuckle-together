@@ -3,10 +3,6 @@ using JetBrains.Annotations;
 using Pathfinding;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The host notes which players its Teeth find no path to, so they go for someone they can reach (see
-    /// <see cref="WKTTeethReach"/>). Singleplayer is untouched.
-    /// </summary>
     [HarmonyPatch(typeof(DEN_Teeth), nameof(DEN_Teeth.OnPathComplete))]
     internal sealed class TeethReach_Patch {
         [UsedImplicitly]

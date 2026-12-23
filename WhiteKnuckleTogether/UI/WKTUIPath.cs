@@ -3,21 +3,12 @@ using System.Text;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Hierarchy lookups for game UI that report exactly where a path broke, so game updates that move UI around
-    /// can be diagnosed straight from the log. Intended for initialization, not per-frame use.
-    /// </summary>
     internal static class WKTUIPath {
         private const int c_max_listed_children = 16;
         private static readonly Stack<Transform> s_searchStack = new();
         private static readonly List<Component> s_componentCache = new();
         private static readonly StringBuilder s_sb = new();
 
-        /// <summary>
-        /// Finds <paramref name="path"/> relative to <paramref name="root"/>. When <paramref name="searchFallback"/>
-        /// is set and the path is broken, the whole subtree is searched for the path's last segment instead.
-        /// Failures are logged with the deepest resolved segment and its children.
-        /// </summary>
         public static bool TryFind(Transform? root, string path, out Transform result, bool searchFallback = false) {
             result = null!;
             if (root == null) {
@@ -48,16 +39,9 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>
-        /// Depth-first search for the first object named <paramref name="name"/> under <paramref name="root"/>,
-        /// including inactive objects. Does not include the root itself.
-        /// </summary>
         public static bool TryFindByName(Transform root, string name, out Transform result) =>
             TrySearchByName(root, name, 0, name.Length, out result);
 
-        /// <summary>
-        /// Destroys the object at <paramref name="path"/>. Missing objects only warn, since the goal is already met.
-        /// </summary>
         public static void DestroyIfFound(Transform root, string path) {
             var found = root.Find(path);
             if (found == null) {
@@ -82,9 +66,6 @@ namespace WhiteKnuckleTogether {
             return path;
         }
 
-        /// <summary>
-        /// Appends an indented hierarchy of <paramref name="root"/> with active state and component types.
-        /// </summary>
         public static void AppendHierarchy(Transform root, StringBuilder sb, int depth = 0) {
             sb.Append(' ', depth * 2);
             sb.Append(root.name);

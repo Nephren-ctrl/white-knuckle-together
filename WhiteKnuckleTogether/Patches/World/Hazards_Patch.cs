@@ -4,14 +4,12 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>A rising death wall starts once every player passed it, on every machine (see <see cref="WKTHazardSync"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_DeathwallManager), nameof(DEN_DeathwallManager.StartIfNoneActive))]
     internal sealed class DeathwallStart_Patch {
         [UsedImplicitly]
         private static bool Prefix(DEN_DeathwallManager __instance) => WKTWorldSync.Instance?.Hazards.BeforeDeathwallStart(__instance) ?? true;
     }
 
-    /// <summary>Only the host's lightning timers strike; the host's strike reaches every client.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_LightningDischarge), "Update")]
     internal sealed class LightningTimer_Patch {
         private static readonly AccessTools.FieldRef<ENV_LightningDischarge, float> s_wait = AccessTools.FieldRefAccess<ENV_LightningDischarge, float>("strikeWaitTime");
@@ -27,7 +25,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>A lightning strike runs on every machine; each player is only hurt by their own machine's (see <see cref="WKTSharedEffectScope"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class LightningStrikeScope_Patch {
         public static MethodBase GetTarget() {
@@ -54,7 +51,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>A flashflower flashing for anyone flashes for everyone; each player's own look decides whether it hurts them.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_Flashflower), nameof(ENV_Flashflower.StartFlash))]
     internal sealed class FlowerFlash_Patch {
         [UsedImplicitly]
@@ -64,7 +60,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>A signal orchid killed by anyone dies for everyone, so its vine grows everywhere (see <see cref="WKTHazardSync"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(UT_Damage), nameof(UT_Damage.Kill))]
     internal sealed class OrchidKill_Patch {
         [UsedImplicitly]

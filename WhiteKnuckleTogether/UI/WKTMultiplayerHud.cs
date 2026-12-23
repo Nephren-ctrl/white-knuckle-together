@@ -4,12 +4,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The multiplayer HUD during a run: the name of the player the local player looks at, at any distance but never through
-    /// walls, in that player's color (<see cref="WKTPlayerColors"/>). It sits below the crosshair, fading in while they look at
-    /// the player and out when they look away. Run events go to the chat (see <see cref="WKTChat.PostEvent"/>).
-    /// <para>Lives next to <see cref="WKTPlayerSync"/>, so it only exists during a multiplayer run.</para>
-    /// </summary>
     internal sealed class WKTMultiplayerHud : MonoBehaviour {
         private const float c_fade_rate = 6f;
         private const float c_name_font_size = 30f;
@@ -55,7 +49,6 @@ namespace WhiteKnuckleTogether {
             m_nameGroup.alpha = m_nameAlpha;
         }
 
-        /// <summary>The player whose body the camera's center ray reaches first with nothing in between, or none.</summary>
         private byte FindAimedPlayer(out string name) {
             name = string.Empty;
             var camera = Camera.main;

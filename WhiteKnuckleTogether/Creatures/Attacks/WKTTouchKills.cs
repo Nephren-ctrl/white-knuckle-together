@@ -3,37 +3,18 @@ using Steamworks.Data;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Creatures a player kills by touching them, decided on that player's own screen in a synced co-op run, like enemy hits:
-    /// <list type="bullet">
-    /// <item>A gasbag pops when a player comes close, launching them upward when they come from above
-    /// (<c>DEN_Gasbag.ExplodeScan</c>, the game's own code, run on the puppet against the local player).</item>
-    /// <item>A roach or a critter is squished under a player's feet (from <c>DEN_Roach.AI</c> and <c>DEN_Critter.AI</c>).</item>
-    /// </list>
-    /// The player's machine kills the creature at once, with its sound, launch and score, and claims the kill from the host
-    /// (<see cref="WKTPlayerHitKind.Triggered"/>), which kills it for everyone else. The host's own scans ignore remote
-    /// players' proxies for these (see the touch kill patches), since those players decide for themselves. Owned by
-    /// <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTTouchKills {
-        /// <summary>How close a player's body must come to squish a roach or critter, from the game's code.</summary>
         public const float SQUISH_DISTANCE = 0.45f;
-        /// <summary>A roach only squishes once it has settled after dropping in (<c>DEN_Roach.dropTime</c>).</summary>
         public const double ROACH_SETTLE_TIME = 2.0;
-        /// <summary>Beyond a creature's reach plus this, the player's body cannot touch it, so it is not checked.</summary>
         private const float c_check_margin = 3f;
-        /// <summary>A squished roach's score, from <c>DEN_Roach.AI</c>.</summary>
         private const string c_roach_score = "Roaches Smashed";
         private const float c_roach_score_bonus = 10f;
         private const string c_pacifying_perk = "Perk_PheromoneGlands";
         private const string c_pacify_flag = "pacifyroaches";
-        /// <summary>The kill type of a player's squish (<c>DEN_Roach.AI</c>). <c>DEN_Roach.Kill</c> reads its info for any other type.</summary>
         private const string c_squish_kill_type = "player";
-        /// <summary>Host only: the player whose claim is being carried out, who already saw the squish, or nobody.</summary>
         private static byte s_claimant = WKTEntityAuthority.NOBODY;
         private readonly WKTWorldSync m_sync;
         private readonly WKTNetwork m_network;
-        /// <summary>Puppets that can be touched to death, by handle, with when they were bound.</summary>
         private readonly Dictionary<ushort, double> m_puppets = new();
         private readonly List<ushort> m_scratch = new();
 
@@ -54,7 +35,6 @@ namespace WhiteKnuckleTogether {
             s_claimant = WKTEntityAuthority.NOBODY;
         }
 
-        /// <summary>Checks the touchable puppets near the local player, as each creature's own code would on the host.</summary>
         public void Update(double now) {
             if (m_puppets.Count == 0) return;
             var local = ENT_Player.playerObject;
@@ -88,10 +68,8 @@ namespace WhiteKnuckleTogether {
             return (player - creature).sqrMagnitude <= range * range;
         }
 
-        /// <summary>The gasbag's own scan, which only finds the local player here: it pops, launching and hurting them.</summary>
         private bool TryPop(WKTNetIdentity identity) => m_sync.RunPredictedKill(identity, static entity => ((DEN_Gasbag)entity).ExplodeScan());
 
-        /// <summary><c>DEN_Roach.AI</c>'s squish, against the local player only.</summary>
         private bool TrySquishRoach(ENT_Player local, DEN_Roach roach, WKTNetIdentity identity) {
             if (!roach.canSquish || local.HasPerk(c_pacifying_perk) || CL_GameManager.HasActiveFlag(c_pacify_flag)) return false;
             var tagger = local.GetTagger();
@@ -101,7 +79,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary><c>DEN_Critter.AI</c>'s squish, against the local player only: its death effect, and it is gone here.</summary>
         private static bool TrySquishCritter(ENT_Player local, DEN_Critter critter) {
             if (!critter.fearPlayer || (critter.playerMask.value & (1 << local.gameObject.layer)) == 0 || !IsUnderfoot(local, critter.transform.position)) return false;
             ShowSquish(critter);
@@ -117,10 +94,6 @@ namespace WhiteKnuckleTogether {
             critter.gameObject.SetActive(false);
         }
 
-        /// <summary>
-        /// Host only: a client touched a creature to death on its screen. The host kills it as the creature's own code would,
-        /// which every other player then sees.
-        /// </summary>
         public void OnClaim(WKTPlayer sender, WKTNetIdentity identity) {
             var entity = identity.Entity;
             if (entity == null || entity.dead || identity.IsPuppet || !IsTouchKillable(entity)) return;
@@ -138,10 +111,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Replaces the squished critter's <c>Object.Destroy(gameObject)</c> in <c>DEN_Critter.AI</c>. The host tells the other
-        /// players first, so they show its death effect before it goes; its destruction then removes it everywhere.
-        /// </summary>
         public static void DestroySquished(Object target) {
             var sync = WKTWorldSync.Instance;
             if (sync != null && sync.IsHost && target is GameObject gameObject && gameObject.TryGetComponent<WKTNetIdentity>(out var identity) && identity.Handle != 0)
@@ -156,7 +125,6 @@ namespace WhiteKnuckleTogether {
             m_network.Broadcast(writer, SendType.Reliable, claimant);
         }
 
-        /// <summary>Client only: the host says a critter was squished. Its death effect shows here, before it is removed.</summary>
         public void OnRemoteSquish(WKTNetIdentity identity) {
             if (identity.IsPuppet && identity.Entity is DEN_Critter critter && critter.gameObject.activeSelf)
                 ShowSquish(critter);

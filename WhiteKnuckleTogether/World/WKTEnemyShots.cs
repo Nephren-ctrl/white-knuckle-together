@@ -7,23 +7,8 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Enemy projectiles in a synced co-op run (a sturge's nails, a spitter's acid, a grub aunt's spikes). The machine
-    /// simulating the shooter fires the real shot; every other machine shows a copy that only hits its own player
-    /// (see the projectile patches), sent through the host:
-    /// <list type="bullet">
-    /// <item>A shot is sent the frame after the game sets it up, with its final damage and whether it is held in place
-    /// (<c>projectileShootHold</c>). Letting a held shot go sends where it flies off to.</item>
-    /// <item>A shot that stays where it hits (<c>destroyOnHit</c> off, such as a grub aunt's climbable spike) sends where it
-    /// came to rest, and every copy moves there; its handholds are then shared like other runtime objects. When the real
-    /// shot goes, its copies go too. The host keeps the resting shots for players who join later.</item>
-    /// </list>
-    /// Owned by <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTEnemyShots {
-        /// <summary>A copy of a shot that stays put outlives the real one by this much at most, in case its end is never heard.</summary>
         private const float c_copy_lifetime_margin = 30f;
-        /// <summary>How far around a resting shot a copy looks for the surface it rests on.</summary>
         private const float c_surface_probe = 0.6f;
         private static readonly HashSet<Projectile> s_copies = new();
         private static readonly Dictionary<(Type, string), Projectile?> s_prefabs = new();
@@ -34,9 +19,7 @@ namespace WhiteKnuckleTogether {
         private readonly WKTWorldSync m_sync;
         private readonly WKTNetwork m_network;
         private readonly Dictionary<uint, Shot> m_shots = new();
-        /// <summary>This machine's own shots, by their projectile's instance id.</summary>
         private readonly Dictionary<int, uint> m_ownIds = new();
-        /// <summary>Own shots fired this frame, sent once their attack has finished setting them up.</summary>
         private readonly List<Shot> m_pending = new();
         private readonly List<uint> m_scratch = new();
         private uint m_sequence;
@@ -46,7 +29,6 @@ namespace WhiteKnuckleTogether {
             m_network = network;
         }
 
-        /// <summary>Whether a projectile is a copy of another machine's shot, which only hits the local player.</summary>
         public static bool IsCopy(Projectile projectile) => s_copies.Count != 0 && s_copies.Contains(projectile);
 
         public void Clear() {
@@ -59,11 +41,6 @@ namespace WhiteKnuckleTogether {
 
         #region Own shots
 
-        /// <summary>
-        /// The game set up a projectile (<c>Projectile.Initialize</c>). An enemy this machine simulates fired it, or let a held
-        /// shot go. A shot from a creature another machine simulates is not shown: that machine fires its own, which every
-        /// machine sees, so one fired here (an attack running on as the creature changed hands) is removed.
-        /// </summary>
         public void OnInitialize(Projectile projectile, GameEntity? shooter, Vector3 direction) {
             if (shooter == null || IsCopy(projectile)) return;
             if (m_ownIds.TryGetValue(projectile.GetInstanceID(), out var ownId)) {
@@ -84,11 +61,9 @@ namespace WhiteKnuckleTogether {
             m_pending.Add(shot);
         }
 
-        /// <summary>A held shot of this machine's was let go.</summary>
         private void OnReleased(uint shotId, Projectile projectile, Vector3 direction) {
             if (!m_shots.TryGetValue(shotId, out var shot)) return;
             shot.Direction = Vector3.ClampMagnitude(direction, 1f);
-            // Let go before it was ever sent: it is sent as an ordinary shot flying off.
             if (m_pending.Remove(shot)) {
                 SendFired(shot, false);
                 return;
@@ -98,7 +73,6 @@ namespace WhiteKnuckleTogether {
             Send(writer, null);
         }
 
-        /// <summary>Sends the shots fired last frame, and notices own shots coming to rest or going.</summary>
         public void Update() {
             foreach (var pending in m_pending) {
                 if (pending.Projectile != null)
@@ -115,7 +89,6 @@ namespace WhiteKnuckleTogether {
                             SendGone(shot.Id, null);
                         m_scratch.Add(shot.Id);
                     }
-                    // The host keeps a resting shot for players joining later until its end is heard, unless its machine left.
                     else if (!m_sync.IsHost || !shot.Stuck || !m_network.TryGetPlayer(WKTShotId.OriginOf(shot.Id), out _))
                         m_scratch.Add(shot.Id);
                     continue;
@@ -154,7 +127,6 @@ namespace WhiteKnuckleTogether {
             Send(writer, except);
         }
 
-        /// <summary>From the host to every client but <paramref name="except"/>; from a client to the host.</summary>
         private void Send(NetDataWriter writer, WKTPlayer? except) {
             if (m_sync.IsHost)
                 m_network.Broadcast(writer, SendType.Reliable, except);
@@ -166,10 +138,6 @@ namespace WhiteKnuckleTogether {
 
         #region Other machines' shots
 
-        /// <summary>
-        /// Whether a shot message from <paramref name="sender"/> may be acted on: the host takes a client's own shots, a client
-        /// takes the host's.
-        /// </summary>
         private bool Accepts(WKTPlayer sender, uint shotId) =>
             m_sync.IsHost ? !sender.IsHost && WKTShotId.OriginOf(shotId) == sender.Id : sender.IsHost && WKTShotId.OriginOf(shotId) != m_network.LocalPlayer?.Id;
 
@@ -177,7 +145,6 @@ namespace WhiteKnuckleTogether {
             if (!WKTShotFired.TryRead(reader, out var fired) || !Accepts(sender, fired.ShotId) || m_shots.ContainsKey(fired.ShotId)) return;
             if (!m_sync.TryGetIdentity(fired.Shooter, out var identity) || identity!.Entity == null || !identity.IsPuppet) return;
             if (m_sync.IsHost) {
-                // Only the client simulating the shooter fires its shots.
                 if (identity.Owner != sender.Id) return;
                 var relay = m_network.BeginMessage(WKTMessageId.ProjectileFired);
                 fired.Write(relay);
@@ -214,7 +181,6 @@ namespace WhiteKnuckleTogether {
                 Send(relay, sender);
             }
             if (!m_shots.TryGetValue(stuck.ShotId, out var shot) || shot.Projectile == null) {
-                // Missed, or this player joined after it was fired: built where it rests.
                 m_sync.TryGetIdentity(stuck.Shooter, out var identity);
                 var built = SpawnCopy(stuck.ShotId, identity != null ? identity.Entity : null, stuck.Prefab, stuck.Position, stuck.Rotation);
                 if (built == null || !m_shots.TryGetValue(stuck.ShotId, out shot)) return;
@@ -236,7 +202,6 @@ namespace WhiteKnuckleTogether {
             Forget(shotId);
         }
 
-        /// <summary>Host only: the shots resting in the world, for a player who just joined.</summary>
         public void SendAll(WKTPlayer player) {
             foreach (var shot in m_shots.Values) {
                 if (!shot.Stuck) continue;
@@ -246,7 +211,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Builds a copy of another machine's shot, which shows it but only hits the local player.</summary>
         private Projectile? SpawnCopy(uint shotId, GameEntity? shooter, string prefabName, Vector3 wirePosition, Quaternion rotation) {
             var prefab = FindPrefab(shooter, prefabName);
             if (prefab == null) return null;
@@ -257,7 +221,6 @@ namespace WhiteKnuckleTogether {
             if (shooter != null)
                 copy.AddIgnore(shooter.gameObject);
             var sticks = !copy.destroyOnHit;
-            // A copy that stays put goes when the real shot does, not by its own clock.
             if (sticks)
                 copy.SetLifetime(copy.lifetime * 2f + c_copy_lifetime_margin);
             m_shots[shotId] = new Shot(shotId, copy, false, sticks, shooter != null && shooter.TryGetComponent<WKTNetIdentity>(out var identity) ? identity.Handle : (ushort)0,
@@ -265,7 +228,6 @@ namespace WhiteKnuckleTogether {
             return copy;
         }
 
-        /// <summary>Puts a copy where the real shot rests, held there by the surface under it as the game holds a stuck shot.</summary>
         private static void Rest(Projectile copy, Vector3 position, Quaternion rotation) {
             var copyTransform = copy.transform;
             copyTransform.SetPositionAndRotation(position, rotation);
@@ -295,10 +257,6 @@ namespace WhiteKnuckleTogether {
                 m_ownIds.Remove(shot.InstanceId);
         }
 
-        /// <summary>
-        /// The projectile prefab a shooter fires by this name, from the shooter's own references, else (a shot resting from a
-        /// shooter that is gone) among the loaded prefabs. Searched once per shooter type and name.
-        /// </summary>
         private static Projectile? FindPrefab(GameEntity? shooter, string name) {
             var cacheKey = (shooter != null ? shooter.GetType() : typeof(Projectile), name);
             if (s_prefabs.TryGetValue(cacheKey, out var cached) && cached != null) return cached;
@@ -323,9 +281,7 @@ namespace WhiteKnuckleTogether {
             public readonly uint Id;
             public readonly Projectile? Projectile;
             public readonly int InstanceId;
-            /// <summary>Fired here: the real shot. Otherwise a copy.</summary>
             public readonly bool Own;
-            /// <summary>It stays where it hits.</summary>
             public readonly bool Sticks;
             public readonly ushort Shooter;
             public readonly string Prefab;

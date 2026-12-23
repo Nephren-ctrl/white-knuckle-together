@@ -4,26 +4,14 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Every other player's perks and their stacks, on every machine. Each player sends their own list when it changes; the
-    /// host keeps it and relays it to everyone else. Enemy code asks the player it goes for about a perk (a hopper leaves a
-    /// player with Pheromone Glands alone, see <see cref="WKTTargets.HasPerkOf"/>), spawn tables count a perk any player has,
-    /// and the host applies other players' perks that act on the world (see <see cref="WKTWorldPerks"/>). Each client also
-    /// sends the host its mass buffs, whatever gave them (perks, items, events), which the shared goo goes by. Owned by
-    /// <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTPlayerPerks {
-        /// <summary>The most perks a player's list carries.</summary>
         public const int MAX_PERKS = 64;
         private const float c_poll_interval = 1f;
-        /// <summary>The largest mass buff sum a client may report: far beyond what any stack of perks gives.</summary>
         private const float c_max_mass_buff = 100f;
         private static readonly Dictionary<byte, Dictionary<string, int>> s_byPlayer = new();
-        /// <summary>Host only: each client's mass buffs (speed, resist, slow), as its machine last said.</summary>
         private static readonly Dictionary<byte, Vector3> s_massBuffs = new();
         private readonly WKTWorldSync m_sync;
         private readonly WKTNetwork m_network;
-        /// <summary>The local perks last sent, in the player's order.</summary>
         private readonly List<WKTPerkEntry> m_sent = new();
         private readonly List<WKTPerkEntry> m_scratch = new();
         private double m_nextPoll;
@@ -35,11 +23,9 @@ namespace WhiteKnuckleTogether {
             m_network = network;
         }
 
-        /// <summary>Whether another player has a perk, as their machine last said.</summary>
         public static bool Has(byte playerId, string? perkId) =>
             perkId != null && s_byPlayer.TryGetValue(playerId, out var perks) && perks.ContainsKey(perkId);
 
-        /// <summary>Whether any other player has a perk.</summary>
         public static bool HasAny(string? perkId) {
             if (perkId == null) return false;
             foreach (var perks in s_byPlayer.Values)
@@ -47,13 +33,10 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>Another player's perks, by id with their stack. Null if they never said.</summary>
         public static IReadOnlyDictionary<string, int>? Get(byte playerId) => s_byPlayer.TryGetValue(playerId, out var perks) ? perks : null;
 
-        /// <summary>The players whose perks are known.</summary>
         public static IEnumerable<byte> Players => s_byPlayer.Keys;
 
-        /// <summary>Stores a player's perks, replacing what they had.</summary>
         public static void Set(byte playerId, IReadOnlyList<WKTPerkEntry> entries) {
             if (!s_byPlayer.TryGetValue(playerId, out var perks)) {
                 perks = new Dictionary<string, int>();
@@ -64,7 +47,6 @@ namespace WhiteKnuckleTogether {
                 perks[entry.Id] = entry.Stack;
         }
 
-        /// <summary>Host only: a client's mass buffs (speed, resist, slow), whatever gave them. False until it said.</summary>
         public static bool TryGetMassBuffs(byte playerId, out Vector3 buffs) => s_massBuffs.TryGetValue(playerId, out buffs);
 
         public static void Remove(byte playerId) {
@@ -81,7 +63,6 @@ namespace WhiteKnuckleTogether {
             m_sentOnce = false;
         }
 
-        /// <summary>Sends the local player's perks when they changed, checked once a second.</summary>
         public void Update(double now) {
             if (now < m_nextPoll) return;
             m_nextPoll = now + c_poll_interval;
@@ -106,7 +87,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToHost(writer, SendType.Reliable);
         }
 
-        /// <summary>Host only: tells a player who just arrived everyone's perks.</summary>
         public void SendAllTo(WKTPlayer player) {
             if (!m_sync.IsHost) return;
             var local = m_network.LocalPlayer;
@@ -122,7 +102,6 @@ namespace WhiteKnuckleTogether {
             m_scratch.Clear();
         }
 
-        /// <summary>A client's own perks reaching the host, or anyone's relayed by the host.</summary>
         public void OnPerks(WKTPlayer sender, NetDataReader reader) {
             if (m_sync.IsHost) {
                 if (sender.IsHost || !TryRead(reader, m_scratch)) return;
@@ -138,10 +117,6 @@ namespace WhiteKnuckleTogether {
             m_scratch.Clear();
         }
 
-        /// <summary>
-        /// Client only: sends the host the local player's mass buffs, every poll while any is set (so a new host learns them
-        /// too) and once more when they all went back to none.
-        /// </summary>
         private void SendMassBuffs(ENT_Player player) {
             var buffs = player.curBuffs;
             if (buffs == null) return;
@@ -172,7 +147,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Fails on truncation, more than <see cref="MAX_PERKS"/> perks, empty or overlong ids, and stacks of zero.</summary>
         public static bool TryRead(NetDataReader reader, List<WKTPerkEntry> entries) {
             entries.Clear();
             if (!reader.TryGetByte(out var count) || count > MAX_PERKS) return false;

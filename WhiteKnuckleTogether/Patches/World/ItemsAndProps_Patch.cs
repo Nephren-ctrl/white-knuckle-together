@@ -3,7 +3,6 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>A client picking up one of the host's items asks the host for it.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Inventory), nameof(Inventory.AddItemToHand), typeof(Item), typeof(ENT_Player.Hand))]
     internal sealed class InventoryAddItemToHand_Patch {
         [UsedImplicitly]
@@ -15,10 +14,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A thief hopper leaping onto the local player jumps into their bag (<c>DEN_Hopper_Thief.Attach</c>), not through a hand:
-    /// it is a pickup all the same, so a client asks the host for it and the host's world loses it for everyone.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(DEN_Hopper_Thief), nameof(DEN_Hopper_Thief.Attach))]
     internal sealed class ThiefAttach_Patch {
         [UsedImplicitly]
@@ -28,10 +23,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A hand item going into the bag is switched on in the world before it is moved there. A client must not take it for a
-    /// level object coming back, or its copy of the host's object would replace it.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Inventory), nameof(Inventory.DropItemFromHand))]
     internal sealed class InventoryStow_Patch {
         [UsedImplicitly]
@@ -41,7 +32,6 @@ namespace WhiteKnuckleTogether {
         private static void Finalizer() => WKTWorldSync.IsStowing = false;
     }
 
-    /// <summary>A client dropping an item asks the host to make it a world object everyone sees.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Inventory), nameof(Inventory.DropItemIntoWorld))]
     internal sealed class InventoryDropItemIntoWorld_Patch {
 
@@ -52,10 +42,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A client buying from a vending machine spawns the item on its machine alone; it is handed to the host like a drop so
-    /// everyone sees it. Vended items are the machine's newest siblings, so they are found by the sibling count before and after.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_VendingMachine), nameof(ENV_VendingMachine.Buy), typeof(int), typeof(bool), typeof(bool))]
     internal sealed class VendingMachineBuy_Patch {
         [UsedImplicitly]
@@ -76,10 +62,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A client buying back its lost items at a lost and found spawns them on its machine alone; they are handed to the host like
-    /// drops so everyone sees them.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_ItemRecoverer), nameof(ENV_ItemRecoverer.SpawnRecoveryItems))]
     internal sealed class ItemRecovererSpawn_Patch {
         [UsedImplicitly]
@@ -92,10 +74,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A client printing at an item printer prints on its machine alone; what it printed (the items, and maybe a note) is
-    /// handed to the host like a drop so everyone sees it, and the printer has one print less for everyone.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_ItemPrinter), nameof(ENV_ItemPrinter.CreateItem))]
     internal sealed class ItemPrinterCreate_Patch {
         [UsedImplicitly]
@@ -117,7 +95,6 @@ namespace WhiteKnuckleTogether {
     }
 
 
-    /// <summary>See <see cref="ItemPrinterCreate_Patch"/>.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(App_ItemPrinter), nameof(App_ItemPrinter.OnPurchaseUpgrade))]
     internal sealed class ItemPrinterPrint_Patch {
         [UsedImplicitly]
@@ -128,19 +105,16 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>The local player grabbing a prop takes it over from whoever simulated it.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(CL_Prop), nameof(CL_Prop.Interact))]
     internal sealed class PropInteract_Patch {
         [UsedImplicitly]
         private static void Prefix(CL_Prop __instance, Clickable.InteractionInfo? info) {
             var sync = WKTWorldSync.Instance;
-            // The game stores the hold point as the hand's hold position, in the prop's space, before calling this.
             if (sync != null && info != null && info.player == ENT_Player.playerObject)
                 sync.OnLocalGrab(__instance, info.hand != null ? info.hand.holdPosition : __instance.anchorPoint);
         }
     }
 
-    /// <summary>A stuck prop coming loose where it is simulated comes loose everywhere (see <see cref="WKTAuthoritySync.OnLocalUnstick"/>).</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(CL_Prop), nameof(CL_Prop.Unstick))]
     internal sealed class PropUnstick_Patch {
         [UsedImplicitly]
@@ -153,7 +127,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>The local player letting go of a prop with every hand hands it on to whoever should simulate it now.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(CL_Prop), nameof(CL_Prop.StopInteract))]
     internal sealed class PropStopInteract_Patch {
         private static readonly AccessTools.FieldRef<CL_Prop, System.Collections.Generic.List<ENT_Player.Hand>> s_handsHolding =
@@ -167,10 +140,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A prop another machine simulates skips the game's physics step, and with it the only code that quiets its drag sound,
-    /// so that part runs here (see <see cref="WKTPuppetPropAudio"/>). Runs after the puppet patch skipped the step.
-    /// </summary>
     [HarmonyPatch(typeof(CL_Prop), nameof(CL_Prop.FixedUpdate))]
     internal sealed class PuppetPropAudio_Patch {
         [UsedImplicitly]

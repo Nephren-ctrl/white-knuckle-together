@@ -5,37 +5,13 @@ using UnityEngine.Events;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// An entity's own UnityEvents in a synced co-op run: its death, attack, hunt, stun and activation events, which the game
-    /// invokes from code that only runs on the machine simulating it. Each listener is either the world's (spawners, other
-    /// entities, the level), which only the host runs, or local (the entity's own body, sound, particles, lights and the
-    /// player's screen), which every machine showing it runs (see <see cref="WKTWorldWiring.IsEntityLocalTarget"/>).
-    /// <list type="bullet">
-    /// <item>Simulated by the host: runs whole there; clients near it run the local part.</item>
-    /// <item>Simulated by a client: the local part runs there; the host runs the whole event and passes it on to the others.</item>
-    /// <item>A puppet never invokes its events by itself, such as from its death replay or animation events.</item>
-    /// <item>Inside a local scope (a hit replayed against the local player, a puppet's allowed ticks), only the local part runs, unsent.</item>
-    /// </list>
-    /// Events are numbered per entity: the entity's own serialized UnityEvent fields, then its attack module's, then each of
-    /// that module's attacks', then its damage effects' (<c>GameEntity.damageEffects</c>), in declaration order, which every
-    /// copy of a prefab shares. Only plain and transform events are covered. A client relaying an event to the host sends the
-    /// player whose hit set it off (<see cref="WKTDamageCause"/>), which the host runs it under.
-    /// <para>
-    /// A creature's own buttons (<c>CL_Button</c> on its body, such as an explosive roach or a grub sister to pet) are pressed
-    /// on the presser's machine but run whole on the machine simulating the creature, which a press elsewhere is sent to.
-    /// What they do then shows everywhere through its pose, animator, sounds and events.
-    /// </para>
-    /// Owned by <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTEntityEvents {
         private static readonly List<CL_Button> s_buttons = new();
         private readonly WKTWorldSync m_sync;
         private readonly WKTNetwork m_network;
         private readonly Dictionary<UnityEventBase, EventRef> m_byEvent = new();
-        /// <summary>Each entity's events by index, by the identity's instance id.</summary>
         private readonly Dictionary<int, List<EventRef>> m_byIdentity = new();
         private readonly Dictionary<UnityEventBase, EventRef> m_byInteraction = new();
-        /// <summary>Each creature's button events by index, by the identity's instance id.</summary>
         private readonly Dictionary<int, List<EventRef>> m_interactionsByIdentity = new();
         private readonly List<UnityEventBase> m_scratch = new();
         private bool m_applying;
@@ -46,10 +22,6 @@ namespace WhiteKnuckleTogether {
             m_network = network;
         }
 
-        /// <summary>
-        /// An event is about to be invoked by the game. False skips the game's call, when only part of it runs here or none of
-        /// it. The simulating machine sends it on.
-        /// </summary>
         public static bool BeforeInvoke(UnityEventBase unityEvent, Transform? argument) {
             var events = WKTWorldSync.Instance?.Events;
             if (events == null) return true;
@@ -79,7 +51,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>Numbers an entity's events and sorts their listeners, once, when it becomes a world object.</summary>
         public void Index(WKTNetIdentity identity) {
             var entity = identity.Entity;
             if (entity == null || m_byIdentity.ContainsKey(identity.GetInstanceID())) return;
@@ -103,7 +74,6 @@ namespace WhiteKnuckleTogether {
                 var unityEvent = m_scratch[i];
                 var reference = new EventRef(identity, (byte)i, unityEvent, Sort(unityEvent, identity.transform));
                 references.Add(reference);
-                // An event shared between objects keeps its first owner.
                 m_byEvent.TryAdd(unityEvent, reference);
             }
             m_byIdentity[identity.GetInstanceID()] = references;
@@ -111,7 +81,6 @@ namespace WhiteKnuckleTogether {
             IndexInteractions(identity, entity);
         }
 
-        /// <summary>A creature's own buttons' events, in hierarchy order, which every copy of a prefab shares.</summary>
         private void IndexInteractions(WKTNetIdentity identity, GameEntity entity) {
             if (entity is not Denizen) return;
             identity.GetComponentsInChildren(true, s_buttons);
@@ -153,10 +122,6 @@ namespace WhiteKnuckleTogether {
             m_runningInteraction = false;
         }
 
-        /// <summary>
-        /// A creature's button was pressed here. It runs here if this machine simulates the creature; otherwise it is sent to
-        /// the one that does: a client's through the host, the host's to the owning client.
-        /// </summary>
         private bool BeforeInteraction(in EventRef reference) {
             var identity = reference.Identity;
             if (identity == null || identity.Handle == 0 || m_sync.Authority.SimulatesHere(identity)) return true;
@@ -170,7 +135,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>A press on a creature's button from another machine, run here if this machine simulates it, or passed on by the host.</summary>
         public void OnInteraction(WKTPlayer sender, NetDataReader reader) {
             if (!reader.TryGetUShort(out var handle) || !reader.TryGetByte(out var index) || !m_sync.TryGetIdentity(handle, out var identity) ||
                 !m_interactionsByIdentity.TryGetValue(identity!.GetInstanceID(), out var references) || index >= references.Count) return;
@@ -194,7 +158,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The plain and transform UnityEvents in an object's serialized fields, in declaration order.</summary>
         private static void Collect(object owner, List<UnityEventBase> events) {
             foreach (var field in WKTUnityEventFields.Get(owner.GetType())) {
                 if (field.GetValue(owner) is UnityEventBase unityEvent and (UnityEvent or UnityEvent<Transform>))
@@ -222,7 +185,6 @@ namespace WhiteKnuckleTogether {
             return masks;
         }
 
-        /// <summary>Runs an event's local part here, or the whole of it.</summary>
         private void Run(in EventRef reference, Transform? argument, bool whole) {
             var masks = reference.Masks;
             if (!whole && !masks.HasLocal) return;
@@ -248,7 +210,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Host only: sends an event to every remote player near its entity, except <paramref name="except"/>.</summary>
         private void SendNear(in EventRef reference, WKTPlayer? except) {
             if (!reference.Masks.HasLocal) return;
             const float range_squared = WKTEntityStateSender.RELEVANCE_DISTANCE * WKTEntityStateSender.RELEVANCE_DISTANCE;
@@ -268,16 +229,11 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// An event from the machine simulating an entity. The host runs a client's whole and passes it on to the other players
-        /// near it; a client runs the local part on its puppet.
-        /// </summary>
         public void OnEvent(WKTPlayer sender, NetDataReader reader) {
             if (!reader.TryGetUShort(out var handle) || !reader.TryGetByte(out var index) || !m_sync.TryGetIdentity(handle, out var identity) ||
                 !m_byIdentity.TryGetValue(identity!.GetInstanceID(), out var references) || index >= references.Count) return;
             var reference = references[index];
             if (m_sync.IsHost) {
-                // Only the client simulating the entity speaks for it.
                 if (!reader.TryGetByte(out var cause) || sender.IsHost || identity.Owner != sender.Id) return;
                 if (cause != WKTDamageCause.NOBODY && !m_network.TryGetPlayer(cause, out _))
                     cause = WKTDamageCause.NOBODY;

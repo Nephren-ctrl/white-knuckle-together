@@ -4,10 +4,6 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A player's flashlight as others light it: which flashlight (its item prefab, for its lamp), and the lamp's brightness
-    /// and flicker as the game sets them from its charge. An empty prefab means it is off.
-    /// </summary>
     public readonly struct WKTPlayerLightState {
         public const float MAX_VALUE = 100f;
         public readonly byte PlayerId;
@@ -26,7 +22,6 @@ namespace WhiteKnuckleTogether {
 
         public bool IsOn => Prefab.Length > 0;
 
-        /// <summary>Whether this differs enough from <paramref name="other"/> to be worth sending.</summary>
         public bool DiffersFrom(in WKTPlayerLightState other) =>
             Prefab != other.Prefab || Mathf.Abs(Intensity - other.Intensity) > 0.02f || Mathf.Abs(FlickerAmplitude - other.FlickerAmplitude) > 0.05f ||
             Mathf.Abs(FlickerSpeed - other.FlickerSpeed) > 0.1f;
@@ -51,11 +46,6 @@ namespace WhiteKnuckleTogether {
             reader.TryGetFloat(out value) && !float.IsNaN(value) && value >= 0f && value <= MAX_VALUE;
     }
 
-    /// <summary>
-    /// Shares each player's flashlight, so every machine lights the same places: a remote player's flashlight shines from
-    /// their head as a stowed flashlight does, turning smoothly after where they look. Sent when it changes, a few times a
-    /// second at most, through the host, which keeps everyone's for players who join later. Owned by <see cref="WKTPlayerSync"/>.
-    /// </summary>
     internal sealed class WKTPlayerLights {
         private const float c_min_interval = 0.2f;
         private readonly WKTNetwork m_network;
@@ -110,7 +100,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToPlayer(player, own, SendType.Reliable);
         }
 
-        /// <summary>The brightest lit flashlight the player carries, in hand or stowed.</summary>
         private static WKTPlayerLightState Read(ENT_Player player, byte localId) {
             var inventory = Inventory.instance;
             Item_Object_Flashlight? best = null;

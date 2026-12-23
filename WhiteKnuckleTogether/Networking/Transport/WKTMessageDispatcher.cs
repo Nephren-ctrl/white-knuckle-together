@@ -3,11 +3,6 @@ using System.Runtime.InteropServices;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Copies incoming native message data into a reused buffer and routes it to the handler registered for its
-    /// <see cref="WKTMessageId"/>. Handler exceptions are contained so one bad message can never break the receive pump.
-    /// Single-threaded: only use from the main thread.
-    /// </summary>
     public sealed class WKTMessageDispatcher {
         private const int c_initial_buffer_size = 1024;
         private const byte c_first_gameplay_id = (byte)WKTMessageId.StartRun;
@@ -18,10 +13,8 @@ namespace WhiteKnuckleTogether {
 
         public WKTMessageDispatcher(Action<string>? errorSink = null) => m_errorSink = errorSink;
 
-        /// <summary>Reserved ids belong to the handshake and are handled by the server and client themselves.</summary>
         public static bool IsReserved(WKTMessageId id) => (byte)id < c_first_gameplay_id;
 
-        /// <summary>Writes the message header. Call before writing the payload.</summary>
         public static void BeginMessage(NetDataWriter writer, WKTMessageId id) {
             writer.Reset();
             writer.Put((byte)id);
@@ -47,10 +40,6 @@ namespace WhiteKnuckleTogether {
 
         public void Clear() => Array.Clear(m_handlers, 0, m_handlers.Length);
 
-        /// <summary>
-        /// Copies native message data into the internal buffer and returns a reader over it. Data larger than
-        /// <see cref="WKTNetworkConsts.MAX_MESSAGE_SIZE"/> or with a negative size yields an empty reader.
-        /// </summary>
         public NetDataReader Load(IntPtr data, int size) {
             if (size < 0 || size > WKTNetworkConsts.MAX_MESSAGE_SIZE)
                 size = 0;
@@ -61,7 +50,6 @@ namespace WhiteKnuckleTogether {
             return m_reader;
         }
 
-        /// <summary>Managed counterpart of <see cref="Load(IntPtr, int)"/>.</summary>
         public NetDataReader Load(byte[] data, int size) {
             if (size < 0 || size > data.Length)
                 throw new ArgumentOutOfRangeException(nameof(size));
@@ -73,14 +61,12 @@ namespace WhiteKnuckleTogether {
             return m_reader;
         }
 
-        /// <summary>Reads the message id from the reader, then dispatches the rest of the message.</summary>
         public WKTDispatchResult Dispatch(WKTPlayer sender, NetDataReader reader) {
             if (!reader.TryGetByte(out var id))
                 return WKTDispatchResult.Empty;
             return Dispatch(sender, (WKTMessageId)id, reader);
         }
 
-        /// <summary>Dispatches a message whose id has already been read.</summary>
         public WKTDispatchResult Dispatch(WKTPlayer sender, WKTMessageId id, NetDataReader reader) {
             if (IsReserved(id))
                 return WKTDispatchResult.Reserved;

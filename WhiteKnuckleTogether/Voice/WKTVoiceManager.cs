@@ -5,29 +5,12 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Voice chat. Records the local microphone while in a multiplayer session (or testing it in the settings), sends the
-    /// frames that pass voice activation or push to talk, and plays every other player's voice: flat in the lobby, from their
-    /// head during a run, muffled by walls in between. Clients send to the host, which relays each frame only to the players
-    /// allowed to hear it (see <see cref="WKTVoiceRules.CanHear"/>).
-    /// <para>Lives on the mod's persistent object, so the microphone test also works outside a session.</para>
-    /// <para>
-    /// Voices in the world get the listener's room reverb (see <see cref="WKTVoiceRoomReverb"/>).
-    /// </para>
-    /// <para>
-    /// When the audio device changes (opening a Bluetooth headset's microphone does), Unity resets its audio: voices are
-    /// rebuilt for the new output rate, and in a session the game's stopped loops start again (<see cref="WKTAudioDeviceWatcher"/>).
-    /// </para>
-    /// </summary>
     internal sealed class WKTVoiceManager : MonoBehaviour {
         private const SendType c_send_type = SendType.Unreliable | SendType.NoNagle;
         private const float c_occlusion_interval = 1f / 15f;
         private const int c_max_wall_hits = 8;
-        /// <summary>Head height above a body's root, where a body has no head to follow.</summary>
         private const float c_fallback_head_height = 1.6f;
-        /// <summary>How long into a run the game's audio state is logged, once it has settled.</summary>
         private const float c_run_log_delay = 5f;
-        /// <summary>How long after a dead player's last frame to the living their voice still comes from their camera.</summary>
         private const float c_to_living_seconds = 0.4f;
         private readonly WKTVoiceSpeaker?[] m_speakers = new WKTVoiceSpeaker?[byte.MaxValue + 1];
         private readonly WKTVoiceCapture m_capture = new();
@@ -44,33 +27,25 @@ namespace WhiteKnuckleTogether {
         private readonly byte[] m_received = new byte[WKTVoiceConsts.MAX_PACKET_BYTES];
         private readonly RaycastHit[] m_hits = new RaycastHit[c_max_wall_hits];
         private readonly Collider?[] m_wallColliders = new Collider?[c_max_wall_hits];
-        /// <summary>Per speaker id: until when a dead player's voice is meant for the living, and where it comes from (wire space).</summary>
         private readonly float[] m_toLivingUntil = new float[byte.MaxValue + 1];
         private readonly Vector3[] m_toLivingPosition = new Vector3[byte.MaxValue + 1];
         private WKTNetwork m_network = null!;
         private WKTConfig m_config = null!;
         private WKTVoiceEncoder? m_encoder;
-        /// <summary>Plays the local microphone back during the settings' microphone test.</summary>
         private WKTVoiceSpeaker? m_loopback;
         private AudioListener? m_listener;
         private ushort m_sequence;
         private bool m_codecFailed;
-        /// <summary>Set by Unity's audio configuration callback, handled in the next update.</summary>
         private bool m_audioChanged;
         private bool m_audioDeviceChanged;
         private float m_runSeenTime = -1f;
         private bool m_loggedRunAudio;
-        /// <summary>The Bluetooth microphone warning was shown this session.</summary>
         private bool m_warnedHandsFree;
 
         public static WKTVoiceManager? Instance { get; private set; }
-        /// <summary>Plays the microphone back to its owner, for the settings' test toggle. Records even outside a session.</summary>
         public bool IsTestingMicrophone { get; set; }
-        /// <summary>The loudness of the last recorded frame, in dBFS after the microphone volume, for the settings' level meter.</summary>
         public float LocalLevelDb { get; private set; } = WKTVoiceActivation.SILENCE_DB;
-        /// <summary>The local microphone is being sent.</summary>
         public bool IsLocalSpeaking => m_activation.IsOpen && m_capture.IsRecording;
-        /// <summary>The local player is dead and holds focus with Dead Can Talk on: the living hear them, from their camera.</summary>
         public bool IsTalkingToLiving => m_network.Session.DeadCanTalk && WKTDeadPlayerInput.IsActive && WKTDeadPlayerInput.FocusHeld && !WKTPlayerDeaths.IsRunEnded;
 
         [UsedImplicitly]
@@ -115,7 +90,6 @@ namespace WhiteKnuckleTogether {
             UpdateSpeakers();
         }
 
-        /// <summary>Whether <paramref name="playerId"/>'s voice was heard in the last moment. The local player too.</summary>
         public bool IsSpeaking(byte playerId) {
             var local = m_network.LocalPlayer;
             if (local != null && local.Id == playerId) return IsLocalSpeaking;
@@ -131,11 +105,9 @@ namespace WhiteKnuckleTogether {
             var wanted = !m_codecFailed && (IsTestingMicrophone ||
                 m_config.VoiceEnabled.Value && m_config.VoiceInputMode.Value != VoiceInputMode.Disabled && IsInSession);
             if (wanted && (!m_capture.IsRecording || m_capture.RequestedDevice != m_config.VoiceInputDevice.Value)) {
-                // Opening a microphone may switch the audio device (see WKTAudioDeviceWatcher).
                 if (IsInSession)
                     m_deviceWatcher.Snapshot();
                 if (!EnsureCodec() || !m_capture.Start(m_config.VoiceInputDevice.Value)) {
-                    // No microphone: listening still works. Tries again when the device setting changes.
                     m_capture.Stop();
                     return;
                 }
@@ -162,10 +134,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// A Bluetooth headset's microphone switches the headset to its hands-free profile while it is open: Windows lowers
-        /// all of the game's sound to phone quality, or loses it. Told once a session, in the chat.
-        /// </summary>
         private void WarnIfHandsFree(string device) {
             if (m_warnedHandsFree || !IsInSession || !WKTVoiceRules.IsHandsFreeDevice(device)) return;
             m_warnedHandsFree = true;
@@ -173,10 +141,6 @@ namespace WhiteKnuckleTogether {
             WKTChat.PostSystem(WKTVoiceRules.HANDS_FREE_WARNING);
         }
 
-        /// <summary>
-        /// Before the level is measured, so steady noise never opens voice activation. Turned back on, it starts learning the
-        /// noise afresh.
-        /// </summary>
         private void SuppressNoise() {
             var wanted = m_config.NoiseSuppression.Value;
             if (wanted && !m_suppressing)
@@ -201,12 +165,10 @@ namespace WhiteKnuckleTogether {
 
         private void ProcessLocalFrame() {
             SuppressNoise();
-            // Mic Volume sets both how loud the microphone counts for voice activation and how loud it is sent.
             var gain = m_config.MicVolume.Value;
             LocalLevelDb = WKTVoiceActivation.GetLevelDb(m_frame, m_frame.Length, gain);
             var pushToTalk = m_config.PushToTalk.IsHeld && !WKTChat.IsTyping;
             if (!m_activation.Update(m_config.VoiceInputMode.Value, LocalLevelDb, m_config.ActivationThresholdDb.Value, pushToTalk)) return;
-            // Measured after voice activation decides, on sent frames only, so silence is never turned up.
             if (m_config.AutoGain.Value) {
                 m_autoGain.Update(m_frame);
                 gain *= m_autoGain.Gain;
@@ -234,7 +196,6 @@ namespace WhiteKnuckleTogether {
             m_network.SendToHost(writer, c_send_type);
         }
 
-        /// <summary>Where the local player's voice to the living comes from: their spectator camera. False when they are not talking to the living.</summary>
         private bool TryGetLivingVoicePosition(out Vector3 wirePosition) {
             wirePosition = default;
             var camera = Camera.main;
@@ -260,10 +221,6 @@ namespace WhiteKnuckleTogether {
             Play(speakerId, relayedSequence, m_received, relayedLength, relayedToLiving, relayedPosition);
         }
 
-        /// <summary>
-        /// Host only: sends <paramref name="speaker"/>'s frame to everyone who may hear it, and plays it here if the host may.
-        /// A dead speaker's frame to the living (<paramref name="toLiving"/>) reaches them too, from <paramref name="wirePosition"/>.
-        /// </summary>
         private void Relay(WKTPlayer speaker, ushort sequence, byte[] packet, int length, bool toLiving, Vector3 wirePosition) {
             var speakerDead = IsDead(speaker.Id);
             var speakerOff = m_network.HasVoiceChatOff(speaker);
@@ -342,7 +299,6 @@ namespace WhiteKnuckleTogether {
                 WKTRemotePlayer? remote = null;
                 var hasBody = players != null && players.TryGetRemote(playerId, out remote);
                 var dead = IsDead(playerId);
-                // A dead player talking to the living speaks from their spectator camera.
                 var toLiving = dead && inRun && !runOver && m_toLivingUntil[id] > now;
                 var ghost = toLiving ? WKTWorldOffset.FromWire(m_toLivingPosition[id], worldOffset) : Vector3.zero;
                 var spatial = toLiving ? proximity : WKTVoiceRules.IsSpatial(inRun, runOver, proximity, dead, hasBody);
@@ -354,18 +310,15 @@ namespace WhiteKnuckleTogether {
                     UpdateWalls(speaker, listener);
                 }
                 var steamId = player.friend.Id.Value;
-                // A voice from a level not loaded here is as far away as the player is: out of earshot.
                 var away = spatial && !toLiving && !remote!.IsPresent;
                 var volume = away || m_config.GetPlayerMuted(steamId).Value ? 0f : chatVolume * m_config.GetPlayerVolume(steamId).Value;
                 speaker.Update(volume, spatial, deltaTime);
                 if (remote != null)
                     remote.SetGhostHead(ghost, toLiving && showGhosts ? WKTVoiceRules.GhostAlpha(speaker.LevelDb) : 0f);
-                // Only voices heard from a head in the world are in the room; flat ones are in the listener's ears.
                 speaker.Source.SetReverb(spatial ? m_roomReverb.Current : WKTReverbSettings.Off);
             }
         }
 
-        /// <summary>Voices come from where the speaker's head is.</summary>
         private static void PlaceAtHead(WKTVoiceSpeaker speaker, WKTRemotePlayer remote) {
             var head = remote.Head;
             speaker.Source.transform.position = head != null ? head.position : remote.transform.position + Vector3.up * c_fallback_head_height;
@@ -377,7 +330,6 @@ namespace WhiteKnuckleTogether {
             return m_listener;
         }
 
-        /// <summary>Counts, a few times a second, the separate pieces of world between the listener and the speaker's head.</summary>
         private void UpdateWalls(WKTVoiceSpeaker speaker, AudioListener? listener) {
             var now = Time.unscaledTime;
             if (now < speaker.NextOcclusionCheck) return;
@@ -413,17 +365,11 @@ namespace WhiteKnuckleTogether {
 
         #region Audio device
 
-        /// <summary>Unity's callback, after it reset its audio. Handled in the next update.</summary>
         private void OnAudioConfigurationChanged(bool deviceWasChanged) {
             m_audioChanged = true;
             m_audioDeviceChanged |= deviceWasChanged;
         }
 
-        /// <summary>
-        /// Every source stopped and the output rate may differ: voices start over with the new rate (each comes back with
-        /// its player's next packet), and in a session the game's loops play again. A microphone the reset closed is opened
-        /// again by <see cref="WKTVoiceCapture.Pump"/>.
-        /// </summary>
         private void HandleAudioChange() {
             var deviceChanged = m_audioDeviceChanged;
             m_audioChanged = m_audioDeviceChanged = false;
@@ -437,7 +383,6 @@ namespace WhiteKnuckleTogether {
             WKT.Instance.Logger.LogInfo($"Restarted {restarted} looping sounds the audio reset stopped.");
         }
 
-        /// <summary>Logs the game's audio once a run has settled, so a report of missing sound comes with its state.</summary>
         private void LogRunAudio() {
             if (!m_network.IsMultiplayerRun) {
                 m_runSeenTime = -1f;

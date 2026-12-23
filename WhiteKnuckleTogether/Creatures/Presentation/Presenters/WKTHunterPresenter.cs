@@ -4,11 +4,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The Hunter's tendrils and hurt colouring, which its own <c>Update</c> animates (<c>AnimateTendrils</c>,
-    /// <c>AnimateMaterials</c>, by its replicated health), run on the puppet too. Its eyes turn red while it is frozen, and its
-    /// wall slams shake the camera, as on the simulating machine.
-    /// </summary>
     internal sealed class WKTHunterPresenter : WKTPuppetPresenterBase {
         private const float c_slam_shake_distance = 15f;
         private static readonly Action<DEN_Hunter> s_animateTendrils = AccessTools.MethodDelegate<Action<DEN_Hunter>>(AccessTools.Method(typeof(DEN_Hunter), "AnimateTendrils"));
@@ -23,7 +18,6 @@ namespace WhiteKnuckleTogether {
 
         public WKTHunterPresenter(GameEntity entity) : base(entity) => m_hunter = (DEN_Hunter)entity;
 
-        /// <summary>Simulating machine: the Hunter slammed into a wall as hard as <paramref name="speed"/>, as its own collision handler judged.</summary>
         public void OnSlam(float speed) => m_slams.Record(m_hunter.slamShakeMult * speed, false);
 
         public override void WriteState(NetDataWriter writer) {

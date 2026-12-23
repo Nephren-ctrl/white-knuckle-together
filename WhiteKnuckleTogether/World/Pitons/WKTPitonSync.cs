@@ -7,18 +7,7 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Placed pitons in a synced co-op run. Every player sees and can climb every piton. A hammer hit on one plays out for
-    /// everyone, sound, effects and depth alike. A piton loosens only on the machine of a player holding it, as in the game;
-    /// when it falls out there, the item it leaves goes to the host like a drop (see the local spawn scope) and the piton
-    /// is removed everywhere. Taking a piton back out of the wall removes it everywhere too.
-    /// <para>
-    /// Every machine keeps the same registry, so the host can replay it to late joiners and a client that takes over as host
-    /// already has it. Owned by <see cref="WKTWorldSync"/>.
-    /// </para>
-    /// </summary>
     internal sealed class WKTPitonSync {
-        /// <summary>How far behind a piton the wall it sits in is looked for, so it follows moving walls like the original.</summary>
         private const float c_wall_search = 1f;
         private static readonly Action<M_Level, GameObject> s_addPlacedObject = AccessTools.MethodDelegate<Action<M_Level, GameObject>>(
             AccessTools.Method(typeof(M_Level), "AddPlacedObject"));
@@ -27,11 +16,9 @@ namespace WhiteKnuckleTogether {
         private readonly WKTPitonRegistry m_registry = new();
         private readonly Dictionary<uint, WKTPlacedPiton> m_pitons = new();
         private readonly Dictionary<string, GameObject?> m_prefabs = new();
-        /// <summary>Pitons in levels this machine has not built yet, by level key.</summary>
         private readonly Dictionary<ulong, List<WKTPitonPlaced>> m_pending = new();
         private uint m_counter;
 
-        /// <summary>Set while a piton change from another machine is applied here, so it is not sent back.</summary>
         public static bool IsApplying { get; private set; }
 
         public WKTPitonSync(WKTWorldSync sync, WKTNetwork network) {
@@ -41,7 +28,6 @@ namespace WhiteKnuckleTogether {
 
         #region Local
 
-        /// <summary>The local player placed <paramref name="piton"/> with <paramref name="hand"/>: everyone gets it.</summary>
         public void OnLocalPlaced(HandItem_Piton hand, GameObject piton) {
             var local = m_network.LocalPlayer;
             var level = WorldLoader.initialized && WorldLoader.instance != null ? WorldLoader.instance.GetCurrentLevel()?.GetLevel() : null;
@@ -57,7 +43,6 @@ namespace WhiteKnuckleTogether {
             Send(writer);
         }
 
-        /// <summary>A piton was hammered here: everyone sees and hears the same hit.</summary>
         public void OnLocalHammer(CL_Handhold handhold, float amount) {
             if (IsApplying || !handhold.TryGetComponent<WKTPlacedPiton>(out var marker) || amount <= 0f) return;
             amount = Mathf.Min(amount, WKTPitonChange.MAX_AMOUNT);
@@ -67,10 +52,6 @@ namespace WhiteKnuckleTogether {
             Send(writer);
         }
 
-        /// <summary>
-        /// A shared piton is being destroyed. It is gone for everyone if it fell out of the wall while held here or was taken out
-        /// here; a level unloading on this machine alone only forgets it.
-        /// </summary>
         public void OnPitonDestroyed(WKTPlacedPiton marker) {
             if (!m_pitons.TryGetValue(marker.Id, out var tracked) || tracked != marker) return;
             m_pitons.Remove(marker.Id);
@@ -98,7 +79,6 @@ namespace WhiteKnuckleTogether {
         public void OnPlaced(WKTPlayer sender, NetDataReader reader) {
             if (!WKTPitonPlaced.TryRead(reader, out var placed)) return;
             if (m_sync.IsHost) {
-                // A client only names its own pitons.
                 if (sender.IsHost || WKTPitonRegistry.GetPlayer(placed.Id) != sender.Id || !m_registry.Add(placed)) return;
                 Build(placed);
                 var writer = m_network.BeginMessage(WKTMessageId.PitonPlaced);
@@ -107,7 +87,6 @@ namespace WhiteKnuckleTogether {
                 return;
             }
             if (!sender.IsHost) return;
-            // A replay after a reconnect can carry the pitons this machine already built.
             if (m_registry.Add(placed) || !m_pitons.ContainsKey(placed.Id))
                 Build(placed);
         }
@@ -125,7 +104,6 @@ namespace WhiteKnuckleTogether {
                 Apply(change);
         }
 
-        /// <summary>Applies a change from another machine. False when it no longer applies.</summary>
         private bool Apply(in WKTPitonChange change) {
             switch (change.Change) {
                 case WKTPitonChange.HAMMERED:
@@ -156,7 +134,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Builds another player's piton from the item's own piton prefab, as the game places one.</summary>
         private void Build(in WKTPitonPlaced placed) {
             if (m_pitons.ContainsKey(placed.Id) || m_registry.IsRemoved(placed.Id)) return;
             if (!WKTContentSeeding.TryGetLevel(placed.LevelKey, out var level)) {
@@ -171,7 +148,6 @@ namespace WhiteKnuckleTogether {
             if (prefab == null) return;
             var position = WKTWorldOffset.FromWire(placed.Position, WKTWorldOffset.Get());
             var piton = Object.Instantiate(prefab, position, placed.Rotation, level!.transform);
-            // The game soft-parents a piton to what it was driven into; the wall is behind it.
             if (Physics.Raycast(position, placed.Rotation * Vector3.back, out var wall, c_wall_search, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 piton.AddComponent<UT_SoftParent>().Initialize(wall.collider.transform);
             s_addPlacedObject(level, piton);
@@ -198,7 +174,6 @@ namespace WhiteKnuckleTogether {
                     found = hand.pitonWorldObject;
             }
             catch (Exception) {
-                // Unknown ids throw inside the asset manager.
             }
             m_prefabs[itemPrefab] = found;
             if (found == null)
@@ -208,24 +183,18 @@ namespace WhiteKnuckleTogether {
 
         #endregion
 
-        /// <summary>A level was built here: the pitons placed in it before are built now.</summary>
         public void OnLevelKeyed(ulong levelKey) {
             if (!m_pending.Remove(levelKey, out var waiting)) return;
             foreach (var placed in waiting)
                 Build(placed);
         }
 
-        /// <summary>
-        /// A level unloaded here. The host forgets its pitons, since the host keeps every level any player is in. A client keeps
-        /// them in its registry: the host still has them.
-        /// </summary>
         public void OnLevelForgetting(ulong levelKey) {
             m_pending.Remove(levelKey);
             if (m_sync.IsHost)
                 m_registry.ForgetLevel(levelKey);
         }
 
-        /// <summary>Host only: tells a player who (re)connected about every piton.</summary>
         public void SendAll(WKTPlayer player) {
             foreach (var placed in m_registry.Pitons) {
                 var writer = m_network.BeginMessage(WKTMessageId.PitonPlaced);

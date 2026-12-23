@@ -6,17 +6,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Tells the local player, in the top right corner, whenever something waits for other players: a door that closes once
-    /// everyone is in, a gate kept shut until the group catches up, a run that starts once everyone is ready. Whatever waits
-    /// reports itself every frame it waits (<see cref="Report"/>); the panel shows every report of the frame, one per line, and
-    /// fades out once nothing reports any more. Only multiplayer code reports, so singleplayer never creates it.
-    /// </summary>
     internal sealed class WKTWaitHud : MonoBehaviour {
         private const float c_fade_rate = 5f;
         private const float c_margin = 24f;
         private const float c_font_size = 26f;
-        /// <summary>Just below the toast's, which may sit on top of it.</summary>
         private const int c_sorting_order = short.MaxValue - 2;
         private static readonly List<Entry> s_entries = new();
         private static readonly List<Entry> s_shown = new();
@@ -26,7 +19,6 @@ namespace WhiteKnuckleTogether {
         private TextMeshProUGUI m_text = null!;
         private float m_alpha;
 
-        /// <summary>The panel's height while it shows, so the toast can sit below it.</summary>
         public static float VisibleHeight => s_instance != null && s_instance.m_alpha > 0f ? ((RectTransform)s_instance.m_text.transform.parent).rect.height : 0f;
 
         [UsedImplicitly]
@@ -48,10 +40,6 @@ namespace WhiteKnuckleTogether {
                 s_instance = null;
         }
 
-        /// <summary>
-        /// Something waits this frame: shows "<paramref name="label"/> (<paramref name="ready"/>/<paramref name="total"/>)".
-        /// Call from Update every frame it waits. <paramref name="label"/> should be a constant, so nothing is allocated.
-        /// </summary>
         public static void Report(string label, int ready, int total) {
             if (s_instance == null)
                 s_instance = Create();
@@ -61,7 +49,6 @@ namespace WhiteKnuckleTogether {
             s_entries.Add(new Entry(label, ready, total));
         }
 
-        /// <summary>Removes the panel, such as when the mod shuts down.</summary>
         public static void DestroyInstance() {
             if (s_instance != null)
                 Destroy(s_instance.gameObject);

@@ -2,11 +2,6 @@ using System;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Received states of one remote rope, replayed like every other object (see <see cref="WKTSnapshotBufferBase{TPose}"/>).
-    /// Each accepted state's rebuilt nodes go in their own slot; there is one slot more than the buffer holds samples, so a new
-    /// state never overwrites one still being played. Allocation free after construction.
-    /// </summary>
     public sealed class WKTRopeSnapshotBuffer {
         private const int c_slots = WKTSnapshotBufferBase<WKTRopeSample>.CAPACITY + 1;
         private readonly WKTSnapshotBufferBase<WKTRopeSample> m_samples = new();
@@ -20,7 +15,6 @@ namespace WhiteKnuckleTogether {
 
         public int NodeCount { get; }
 
-        /// <summary>Adds rebuilt <paramref name="nodes"/> received at <paramref name="receiveTime"/>. False for duplicates and old states.</summary>
         public bool Add(ushort sequence, ReadOnlySpan<Vector3> nodes, Vector3 velocity, double receiveTime) {
             if (nodes.Length != NodeCount) return false;
             var slot = m_next;
@@ -30,7 +24,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>The nodes to show at <paramref name="now"/>, in the rope's own space. False until a state has been added.</summary>
         public bool TrySample(double now, Span<Vector3> nodes, out Vector3 velocity) {
             velocity = Vector3.zero;
             if (nodes.Length != NodeCount || !m_samples.TrySample(now, out var sample)) return false;

@@ -4,20 +4,9 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A client dropped or threw an item into the world, or a spawner hand item of theirs made an object (see
-    /// <see cref="FLAG_ENTITY"/>). The host spawns the real one from this, keyed from the client and <see cref="Token"/>, so
-    /// the client's own copy becomes its puppet. World-offset-corrected.
-    /// </summary>
     public sealed class WKTDropRequest {
-        /// <summary>The client's copy is held in place, such as a rebar stuck in a wall: the host's must not fall either.</summary>
         public const byte FLAG_KINEMATIC = 1 << 0;
-        /// <summary>The item was used already, such as a lit flare.</summary>
         public const byte FLAG_USED = 1 << 1;
-        /// <summary>
-        /// Not an item: an object a spawner hand item made, such as the remote's handhold, named by its prefab. The host only
-        /// spawns prefabs a spawner hand item can make.
-        /// </summary>
         public const byte FLAG_ENTITY = 1 << 2;
         private const byte c_known_flags = FLAG_KINEMATIC | FLAG_USED | FLAG_ENTITY;
 
@@ -27,7 +16,6 @@ namespace WhiteKnuckleTogether {
         public Quaternion Rotation { get; set; } = Quaternion.identity;
         public Vector3 Velocity { get; set; }
         public byte Flags { get; set; }
-        /// <summary>The item's <c>Item.data</c>.</summary>
         public List<string> ItemData { get; } = new();
 
         public void Write(NetDataWriter writer) {
@@ -43,10 +31,6 @@ namespace WhiteKnuckleTogether {
                 writer.Put(ItemData[i], WKTWire.MAX_ID_LENGTH);
         }
 
-        /// <summary>
-        /// Reads into <paramref name="request"/>. Fails on truncation, an empty prefab, bad poses or speeds, unknown flags and too
-        /// much data.
-        /// </summary>
         public static bool TryRead(NetDataReader reader, WKTDropRequest request) {
             request.ItemData.Clear();
             if (!reader.TryGetUInt(out var token)) return false;

@@ -2,11 +2,6 @@ using Discord.Sdk;
 using HarmonyLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Discord rich presence in a multiplayer session: the game's own details and timer, plus how the player is playing
-    /// together ("In a lobby", "Co-op", "Race · 3 alive") and the party's size. Outside a session the game's own presence
-    /// is left alone; leaving one makes the game send its own again.
-    /// </summary>
     internal static class WKTDiscordPresence {
         private const float c_check_interval = 1f;
         private static readonly AccessTools.FieldRef<DiscordManager, Client?> s_client = AccessTools.FieldRefAccess<DiscordManager, Client?>("client");
@@ -17,12 +12,10 @@ namespace WhiteKnuckleTogether {
         private static float s_nextCheck;
         private static bool s_showing;
 
-        /// <summary>In place of the game's presence update. False when it was handled here.</summary>
         public static bool BeforeUpdate(DiscordManager manager) {
             var network = WKT.InstanceOrNull?.Network;
             if (network == null || network.Mode == NetworkMode.None || network.LocalPlayer == null) {
                 if (s_showing) {
-                    // The game only sends when its own version changes: make it send its presence again.
                     s_showing = false;
                     s_version(manager) = -1;
                 }
@@ -44,7 +37,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>How the local player is playing together, for the presence's state line.</summary>
         public static string GetState(WKTNetwork network) {
             if (!network.IsMultiplayerRun) return "In a lobby";
             var session = network.Session;
@@ -63,7 +55,6 @@ namespace WhiteKnuckleTogether {
             timestamps.SetStart((ulong)CL_GameManager.RichPresenceStartTime());
             activity.SetTimestamps(timestamps);
             var party = new ActivityParty();
-            // The host's Steam id names the session the same for everyone in it.
             party.SetId((network.HostPlayer?.friend.Id.Value ?? 0UL).ToString());
             party.SetCurrentSize(players);
             party.SetMaxSize(WKTLobbyConsts.MAX_PLAYERS);

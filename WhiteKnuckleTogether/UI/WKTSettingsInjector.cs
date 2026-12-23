@@ -5,11 +5,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Adds the mod's settings to the game's own settings menu, in the main menu and in a run alike: its keys to a tab of the
-    /// Controls page. Every widget is a clone of one of the game's own with the game's binders stripped (see
-    /// <see cref="WKTSettingsRowCloner"/>), and is saved in the mod's config instead.
-    /// </summary>
     internal static class WKTSettingsInjector {
         private const string c_controls_page = "SettingsParent/Settings Pane/Controls Page";
         private const string c_tab_selector = "Controls Page Tab Selector";
@@ -20,13 +15,11 @@ namespace WhiteKnuckleTogether {
         private const string c_mod_tab_name = "WKT Mod Binds";
         private const string c_mod_tab_title = "MOD BINDS";
         private const string c_accessibility_tab = "SettingsParent/Settings Pane/Gameplay Settings/Tab Holder/Accesibility Tab";
-        /// <summary>The Accessibility tab's column that the game leaves nearly empty, so the mod's toggles fit there.</summary>
         private const string c_other_column = "Other Column";
         private const string c_toggle_template = "Accessibility/Epilepsy";
         private const string c_header_template = "Other Column/Gameplay Toggles";
         private const string c_spacer_template = "Accessibility/--- (1).02";
         private const string c_multiplayer_header = "Multiplayer";
-        /// <summary>Where a settings toggle's label sits.</summary>
         public const string TOGGLE_LABEL = "Background/Label (1)";
         private const string c_rebind_template = "Rebind + Alt Prefab : Jump";
         private const string c_rebind_binding = "RebindUIPrefab";
@@ -36,7 +29,6 @@ namespace WhiteKnuckleTogether {
         private const string c_reset_button = "ResetToDefaultButton";
         private const string c_remove_button = "RemoveBindingButton";
 
-        /// <summary>Call once per settings menu, when it starts.</summary>
         public static void Inject(Transform settingsMenu) {
             var config = WKTPlugin.ModConfig;
             if (config == null) return;
@@ -45,7 +37,6 @@ namespace WhiteKnuckleTogether {
             RunStage("add voice chat to the Audio tab", () => WKTVoiceSettingsUI.Add(settingsMenu, config));
         }
 
-        /// <summary>A broken stage only loses the mod's own rows, never the game's menu.</summary>
         private static void RunStage(string stage, Action action) {
             try {
                 action();
@@ -55,10 +46,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// The game's keyboard binds fill their tab exactly, so the mod's keys get a tab of their own beside it: a copy of the
-        /// keyboard binds tab, emptied, with its "reset bindings" button resetting the mod's keys instead.
-        /// </summary>
         private static void AddKeyTab(Transform settingsMenu, WKTConfig config) {
             if (!WKTUIPath.TryFind(settingsMenu, c_controls_page, out var controlsPage, true)) return;
             if (!WKTUIPath.TryFind(controlsPage, c_kbm_tab, out var kbmTab)) return;
@@ -83,12 +70,7 @@ namespace WhiteKnuckleTogether {
             AddSubTab(tabGroup, buttonTemplate, tab, kbmTab.parent, c_mod_tab_name, c_mod_tab_title);
         }
 
-        /// <summary>
-        /// Adds <paramref name="page"/> (a clone made inert) under <paramref name="pageParent"/> as a new tab of
-        /// <paramref name="tabGroup"/>, with a copy of <paramref name="buttonTemplate"/> placed after it as the tab's button.
-        /// </summary>
         public static void AddSubTab(UI_TabGroup tabGroup, Button buttonTemplate, GameObject page, Transform pageParent, string name, string title) {
-            // Kept inactive: the tab group shows it.
             page.SetActive(false);
             page.transform.SetParent(pageParent, false);
             var button = WKTSettingsRowCloner.CloneInert(buttonTemplate.gameObject, name + " Button").GetComponent<Button>();
@@ -97,17 +79,12 @@ namespace WhiteKnuckleTogether {
             buttonText.text = title;
             WKTSettingsRowCloner.Attach(button.gameObject, tabGroup.transform, buttonTemplate.transform.GetSiblingIndex() + 1);
             tabGroup.tabs.Add(new UI_TabGroup.Tab { name = name, button = button, tabObject = page, buttonText = buttonText });
-            // The group may have started already, and then never wires a tab added after.
             button.onClick.AddListener(() => tabGroup.SelectTab(name));
             button.image.color = tabGroup.closeColor;
             if (tabGroup.changeTextColor)
                 buttonText.color = tabGroup.textCloseColor;
         }
 
-        /// <summary>
-        /// The mod's toggles go under a header of their own in the Accessibility tab's "Other" column: the tab's
-        /// Accessibility column is full, and more rows there run under the menu's buttons.
-        /// </summary>
         private static void AddMultiplayerToggles(Transform settingsMenu, WKTConfig config) {
             if (!WKTUIPath.TryFind(settingsMenu, c_accessibility_tab, out var tab, true)) return;
             if (!WKTUIPath.TryFind(tab, c_other_column, out var column)) return;
@@ -153,7 +130,6 @@ namespace WhiteKnuckleTogether {
             return button;
         }
 
-        /// <summary>The game draws the bound key as a Rewired glyph, which the clone lost, so the key is written out instead.</summary>
         private static TMP_Text CreateKeyText(Transform button, TMP_Text? style) {
             var obj = new GameObject("WKT Key Text", typeof(RectTransform));
             var rect = (RectTransform)obj.transform;

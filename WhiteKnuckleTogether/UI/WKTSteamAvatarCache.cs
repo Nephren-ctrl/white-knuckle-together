@@ -6,9 +6,6 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Downloads Steam avatars once per user and keeps them as GPU-only textures. Must be used from the main thread.
-    /// </summary>
     internal static class WKTSteamAvatarCache {
         private const int c_bytes_per_pixel = 4;
         private static readonly Dictionary<ulong, Texture2D> s_textures = new();
@@ -23,15 +20,11 @@ namespace WhiteKnuckleTogether {
             if (s_pending.TryGetValue(key, out var pending))
                 return pending;
             pending = LoadAsync(friend, key, s_generation);
-            // Loads that already finished synchronously have nothing left to dedupe.
             if (!pending.IsCompleted)
                 s_pending[key] = pending;
             return pending;
         }
 
-        /// <summary>
-        /// Destroys every cached texture. Loads still in flight finish without being cached.
-        /// </summary>
         public static void Clear() {
             foreach (var (_, texture) in s_textures) {
                 if (texture != null)
@@ -74,7 +67,6 @@ namespace WhiteKnuckleTogether {
                 WKT.Instance.Logger.LogError($"Steam avatar data is truncated ({image.Data?.Length ?? 0}/{byteCount} bytes).");
                 return null;
             }
-            // LoadRawTextureData requires the array to match the texture size exactly.
             if (s_scratch.Length != byteCount)
                 s_scratch = new byte[byteCount];
             ImageRowFlipper.FlipRows(image.Data, s_scratch, width, height, c_bytes_per_pixel);

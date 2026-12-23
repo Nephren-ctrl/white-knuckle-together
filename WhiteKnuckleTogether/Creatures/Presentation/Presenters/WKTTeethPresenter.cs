@@ -3,14 +3,7 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The Teeth's model (<c>geoRoot</c>) moves apart from its body: it snaps to walls and floors, leaps and hides while
-    /// burrowed, all in the Teeth's own code. Its pose and whether it is shown come from the simulating machine, as do the
-    /// burn and cohesion effects on its material. Its hand particles and the hands on the screen follow this machine's own
-    /// player, as <c>DEN_Teeth.Animation</c> does.
-    /// </summary>
     internal sealed class WKTTeethPresenter : WKTPuppetPresenterBase {
-        /// <summary>Further than this from its shown pose, the model jumps rather than glides, such as after a burrow.</summary>
         private const float c_snap_distance = 4f;
         private const float c_follow_rate = 12f;
         private const byte c_shown = 1;
@@ -54,7 +47,6 @@ namespace WhiteKnuckleTogether {
         public override void PuppetUpdate(float deltaTime) {
             if (m_hasState)
                 FollowModel(deltaTime);
-            // DEN_Teeth.Update's material effects, which wear off between states as on the simulating machine.
             var cohesion = s_cohesionEffect(m_teeth) = Mathf.Max(s_cohesionEffect(m_teeth) - deltaTime, 0f);
             var burn = s_burnEffect(m_teeth) = Mathf.Max(s_burnEffect(m_teeth) - deltaTime * 0.5f, 0f);
             var material = s_bodyMaterial(m_teeth);
@@ -82,7 +74,6 @@ namespace WhiteKnuckleTogether {
             geo.SetPositionAndRotation(Vector3.Lerp(geo.position, m_position, t), Quaternion.Slerp(geo.rotation, m_rotation, t));
         }
 
-        /// <summary>The viewer's part of <c>DEN_Teeth.Animation</c>: its effect zone and hand particles, by this machine's own player.</summary>
         private void Animate(float deltaTime) {
             if (m_teeth.fxZone != null)
                 m_teeth.fxZone.blend = Mathf.Lerp(m_teeth.fxZone.blend, m_teeth.geoRoot.gameObject.activeSelf ? 1f : 0f, deltaTime);
@@ -94,12 +85,6 @@ namespace WhiteKnuckleTogether {
             ShowLocalEffects(m_teeth);
         }
 
-        /// <summary>
-        /// The parts of <c>DEN_Teeth.Animation</c> that go by the local player's own distance to the Teeth: its hand particles'
-        /// rate and the hands over the screen. The simulating machine measures the distance to the nearest player for the
-        /// Teeth's AI, which Animation also used for these, so they covered the screen of whoever simulated it when only
-        /// someone else was close.
-        /// </summary>
         public static void ShowLocalEffects(DEN_Teeth teeth) {
             var player = ENT_Player.playerObject;
             var distance = player != null && !player.dead ? Vector3.Distance(teeth.transform.position, player.transform.position) : float.PositiveInfinity;

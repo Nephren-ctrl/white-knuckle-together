@@ -7,17 +7,12 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Drop objects created while a local spawn scope is open are the local player's to hand to the host.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Item), nameof(Item.CreateDropObject))]
     internal sealed class ItemCreateDropObject_Patch {
         [UsedImplicitly]
         private static void Postfix(Item_Object __result) => WKTWorldSync.RecordLocalSpawn(__result);
     }
 
-    /// <summary>
-    /// A thrown item the local player threw, such as a rebar, sticks where it lands as a new item. On a client the host makes
-    /// it a world object everyone sees.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(Projectile), "ParentHitItem")]
     internal sealed class ProjectileParentHitItem_Patch {
         private static readonly AccessTools.FieldRef<Projectile, GameEntity> s_sourceEntity = AccessTools.FieldRefAccess<Projectile, GameEntity>("sourceEntity");
@@ -36,10 +31,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// Objects the local player's own hands spawn straight from a prefab: a piton falling out of the wall as an item, and
-    /// spawner hand items. Each spawn is its own local spawn scope.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class LocalPrefabSpawn_Patch {
         public static readonly MethodInfo InstantiateAtPose = FindInstantiateAtPose();
@@ -61,7 +52,6 @@ namespace WhiteKnuckleTogether {
             return result;
         }
 
-        /// <summary>Spawns like <c>Object.Instantiate</c>, inside a local spawn scope.</summary>
         public static GameObject Instantiate(GameObject original, Vector3 position, Quaternion rotation) {
             var began = WKTWorldSync.BeginLocalSpawn();
             try {
@@ -74,7 +64,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary><c>Object.Instantiate&lt;GameObject&gt;(GameObject, Vector3, Quaternion)</c>.</summary>
         private static MethodInfo FindInstantiateAtPose() {
             foreach (var method in typeof(Object).GetMethods(BindingFlags.Public | BindingFlags.Static)) {
                 if (method.Name != nameof(Object.Instantiate) || !method.IsGenericMethodDefinition) continue;

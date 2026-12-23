@@ -2,25 +2,13 @@ using System;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Everything every machine needs to start the same multiplayer run: the world seed, the gamemode, the play mode, what the
-    /// goo follows, the race orb's size, how players collide, the host's lobby modifiers, the shortcuts it ticked, the host's clock, each player's spawn slot, and the shared progression
-    /// the run is restricted to. The host builds it and
-    /// broadcasts it as the StartRun payload, and every machine (the host included) starts the run from it.
-    /// </summary>
     public sealed class WKTRunStart {
-        /// <summary><c>WorldLoader</c> treats a preset seed of 0 as "none", and picks random seeds below this.</summary>
         public const int MAX_SEED = 10000000;
         private static readonly ushort s_knownModifierMask = BuildKnownModifierMask();
-        /// <summary>Indexed by raw gamemode byte. Avoids Enum.IsDefined, which boxes.</summary>
         private static readonly bool[] s_knownGamemodes = BuildKnown<GamemodeId>();
-        /// <summary>Indexed by raw play mode byte.</summary>
         private static readonly bool[] s_knownPlayModes = BuildKnown<PlayModeId>();
-        /// <summary>Indexed by raw goo follow byte.</summary>
         private static readonly bool[] s_knownGooFollows = BuildKnown<GooFollowId>();
-        /// <summary>Indexed by raw orb radius byte.</summary>
         private static readonly bool[] s_knownOrbRadii = BuildKnown<OrbRadiusId>();
-        /// <summary>Indexed by raw player collision byte.</summary>
         private static readonly bool[] s_knownPlayerCollisions = BuildKnown<PlayerCollisionId>();
         private readonly byte[] m_slotPlayerIds = new byte[WKTLobbyConsts.MAX_PLAYERS];
 
@@ -28,20 +16,10 @@ namespace WhiteKnuckleTogether {
         public GamemodeId Gamemode { get; set; }
         public PlayModeId PlayMode { get; set; }
         public GooFollowId GooFollow { get; set; }
-        /// <summary>The race orb's size. Only used in a race.</summary>
         public OrbRadiusId OrbRadius { get; set; } = OrbRadiusId.Medium;
         public PlayerCollisionId PlayerCollision { get; set; } = PlayerCollisionId.Soft;
-        /// <summary>One bit per <see cref="ModifierId"/>.</summary>
         public ushort ModifierMask { get; set; }
-        /// <summary>
-        /// One bit per <see cref="ShortcutId"/> the host ticked. Which are open also depends on the shared progression, see
-        /// <see cref="GetOpenShortcutMask"/>.
-        /// </summary>
         public byte ShortcutMask { get; set; }
-        /// <summary>
-        /// The host's local <c>DateTime.Now</c> when it started the run, in ticks. Date-gated content (the Halloween season,
-        /// night-time scares) reads this on every machine, so all players get the same world (see <see cref="WKTSharedDate"/>).
-        /// </summary>
         public long ClockTicks { get; set; }
         public int SlotCount { get; private set; }
         public WKTProgressionProfile SharedProgression { get; } = new();
@@ -57,14 +35,9 @@ namespace WhiteKnuckleTogether {
             ModifierMask = (ushort)(active ? ModifierMask | bit : ModifierMask & ~bit);
         }
 
-        /// <summary>
-        /// The shortcuts open in this run: ticked by the host and unlocked by every player, and none with Iron Knuckle. Every
-        /// machine works it out alike from the same payload.
-        /// </summary>
         public byte GetOpenShortcutMask() =>
             WKTShortcuts.GetOpenMask(ShortcutMask, WKTShortcuts.GetAvailableMask(SharedProgression), HasModifier(ModifierId.IronKnuckle));
 
-        /// <summary>Gives <paramref name="playerId"/> the next spawn slot. False if it already has one or slots are full.</summary>
         public bool AddSlot(byte playerId) {
             if (SlotCount >= m_slotPlayerIds.Length || TryGetSlot(playerId, out _)) return false;
             m_slotPlayerIds[SlotCount++] = playerId;
@@ -133,12 +106,6 @@ namespace WhiteKnuckleTogether {
             SharedProgression.Write(writer);
         }
 
-        /// <summary>
-        /// Reads a payload written by <see cref="Write"/> into <paramref name="run"/> (cleared first). Rejects truncated
-        /// data, invalid seeds, unknown gamemodes, play modes, goo follows, orb radii, player collisions, modifiers or
-        /// shortcuts, a clock outside DateTime's range, no slots, too many slots, duplicate slot players, and a
-        /// malformed profile. On failure the run is left cleared.
-        /// </summary>
         public static bool TryRead(NetDataReader reader, WKTRunStart run) {
             run.Clear();
             if (TryReadFields(reader, run)) return true;

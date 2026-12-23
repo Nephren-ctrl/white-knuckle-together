@@ -23,28 +23,17 @@ namespace WhiteKnuckleTogether {
         public WKTKeyBinding OpenChat { get; }
         public WKTKeyBinding ChatHistoryUp { get; }
         public WKTKeyBinding ChatHistoryDown { get; }
-        /// <summary>Every rebindable key, in the order the Controls tab lists them.</summary>
         public IReadOnlyList<WKTKeyBinding> KeyBindings { get; }
-        /// <summary>Off, the microphone stays closed and nobody is heard.</summary>
         public ConfigEntry<bool> VoiceEnabled { get; }
         public ConfigEntry<VoiceInputMode> VoiceInputMode { get; }
-        /// <summary>The microphone's name in <c>Microphone.devices</c>. Empty for the system default.</summary>
         public ConfigEntry<string> VoiceInputDevice { get; }
-        /// <summary>Gain on the local microphone, 0 to <see cref="MAX_VOLUME"/>.</summary>
         public ConfigEntry<float> MicVolume { get; }
-        /// <summary>The loudness, in dBFS, the microphone must reach to send with voice activation.</summary>
         public ConfigEntry<float> ActivationThresholdDb { get; }
-        /// <summary>Takes steady background noise (fans, hum) out of the microphone (see <see cref="WKTNoiseSuppressor"/>).</summary>
         public ConfigEntry<bool> NoiseSuppression { get; }
-        /// <summary>Brings the microphone to a steady speaking level (see <see cref="WKTVoiceAutoGain"/>).</summary>
         public ConfigEntry<bool> AutoGain { get; }
-        /// <summary>Gain on every other player's voice, 0 to <see cref="MAX_VOLUME"/>.</summary>
         public ConfigEntry<float> VoiceChatVolume { get; }
-        /// <summary>Hides bad words in chat messages, as this player sees them.</summary>
         public ConfigEntry<bool> CensorChat { get; }
-        /// <summary>Whether this player holds a hand out for others to take (Grab Assists) only in the game's focus mode.</summary>
         public ConfigEntry<bool> GrabAssistsNeedFocus { get; }
-        /// <summary>Whether this player sees the faint ghost heads of dead players talking to the living.</summary>
         public ConfigEntry<bool> ShowDeadGhosts { get; }
 
         public WKTConfig(ConfigFile file) {
@@ -82,7 +71,6 @@ namespace WhiteKnuckleTogether {
                 "With Dead Can Talk on in a lobby, shows a faint ghost head where a dead player talking to the living watches from. Off, they are only heard.");
         }
 
-        /// <summary>The volume this player set for <paramref name="steamId"/>'s voice, 0 to <see cref="MAX_VOLUME"/>.</summary>
         public ConfigEntry<float> GetPlayerVolume(ulong steamId) {
             if (m_playerVolumes.TryGetValue(steamId, out var entry)) return entry;
             entry = m_file.Bind(c_voice_players_section, steamId + ".Volume", 1f, new ConfigDescription(
@@ -91,7 +79,6 @@ namespace WhiteKnuckleTogether {
             return entry;
         }
 
-        /// <summary>Whether this player muted <paramref name="steamId"/>'s voice.</summary>
         public ConfigEntry<bool> GetPlayerMuted(ulong steamId) {
             if (m_playerMutes.TryGetValue(steamId, out var entry)) return entry;
             entry = m_file.Bind(c_voice_players_section, steamId + ".Muted", false, "Whether this Steam user's voice is muted.");

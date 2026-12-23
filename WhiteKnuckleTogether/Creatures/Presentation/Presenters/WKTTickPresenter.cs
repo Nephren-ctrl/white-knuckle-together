@@ -2,11 +2,6 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A Hopper Tick is simulated by the player it chases, so its leap, latching on, draining and letting go are that player's
-    /// own, as in singleplayer. Everyone else sees whether it is latched on: its world model hides and its latched model shows,
-    /// as <c>DEN_Hopper_Tick.Attach</c> and <c>Detach</c> switch them.
-    /// </summary>
     internal sealed class WKTTickPresenter : WKTPuppetPresenterBase {
         private readonly DEN_Hopper_Tick m_tick;
         private bool m_attached;
@@ -30,10 +25,6 @@ namespace WhiteKnuckleTogether {
             Show(m_tick.attachModel, m_attached);
         }
 
-        /// <summary>
-        /// A tick taken over here is not latched onto anyone on this machine (it is only ever latched on its victim's), so the
-        /// latched model the previous owner's state showed goes back to the world model.
-        /// </summary>
         public override void OnTakenOver() {
             if (!m_hasState) return;
             m_hasState = false;

@@ -4,18 +4,10 @@ using System.Reflection;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Finds the animator an entity drives itself, such as <c>DEN_Barnacle.animator</c>, rather than the first animator among
-    /// its children, which can belong to a part that only decorates it. Looked up once per type.
-    /// </summary>
     internal static class WKTEntityAnimators {
         private const BindingFlags c_flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         private static readonly Dictionary<Type, FieldInfo?> s_fields = new();
 
-        /// <summary>
-        /// The entity type's own animator field: the first <see cref="Animator"/> field named "animator" (or "anim", the Teeth's,
-        /// whose model sits beside it rather than under it), most derived first.
-        /// </summary>
         public static FieldInfo? GetField(Type type) {
             if (s_fields.TryGetValue(type, out var cached)) return cached;
             FieldInfo? found = null;
@@ -31,7 +23,6 @@ namespace WhiteKnuckleTogether {
             return found;
         }
 
-        /// <summary>The animator <paramref name="owner"/> drives: its own field when set, else the first one among its children.</summary>
         public static Animator? Find(Component owner) {
             var field = GetField(owner.GetType());
             if (field != null && field.GetValue(owner) is Animator own && own != null) return own;

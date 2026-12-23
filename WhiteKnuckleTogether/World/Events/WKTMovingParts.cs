@@ -5,28 +5,15 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Which kind of moving part a <see cref="WKTMessageId.MovingPart"/> message is about.</summary>
     public enum WKTMovingPartKind : byte {
-        /// <summary>A door opened bit by bit, by a crank or lever (<c>UT_Door.AddOpenAmount</c>, <c>SetOpenAmount</c>).</summary>
         Door,
-        /// <summary>A platform moved along its track, such as a Haunted Pier crane (<c>UT_Platform</c>).</summary>
         Platform,
-        /// <summary>
-        /// A crane players steer from its cab (<c>VEH_Crane</c>): its turn and its tether's length. Its cab turns in its own
-        /// <c>Update</c> from its buttons, which reach each machine at different times, so the copies drift apart.
-        /// </summary>
         Crane
     }
 
-    /// <summary>
-    /// Parts of the level that players move by hand, kept in step in a synced co-op run: doors opened by cranks and levers,
-    /// platforms moved by their buttons, and cranes steered from their cabs. The machine moving one sends where it is now, ten times a second at
-    /// most, through the host, and every other machine moves its copy there. Owned by <see cref="WKTDoorSync"/>.
-    /// </summary>
     internal sealed class WKTMovingParts {
         private const float c_send_interval = 0.1f;
         private const float c_platform_threshold = 0.01f;
-        /// <summary>How far, in degrees or metres of tether, a crane moves before the host sends it again.</summary>
         private const float c_crane_threshold = 0.01f;
         private static readonly AccessTools.FieldRef<VEH_Crane, float> s_craneAngle = AccessTools.FieldRefAccess<VEH_Crane, float>("curAngle");
         private static readonly AccessTools.FieldRef<VEH_Crane, float> s_craneTether = AccessTools.FieldRefAccess<VEH_Crane, float>("tetherDistanceTarget");
@@ -54,13 +41,11 @@ namespace WhiteKnuckleTogether {
             m_sentCranes.Clear();
         }
 
-        /// <summary>A door's open amount changed here by hand. It is sent with the next batch.</summary>
         public void OnLocalDoorMoved(UT_Door door) {
             if (!m_applying)
                 m_movedDoors[door] = s_doorAmount(door);
         }
 
-        /// <summary>Sends what moved since the last batch: hand-moved doors here, and on the host every moving platform.</summary>
         public void Update(WKTDoorSync doors) {
             if (Time.unscaledTime < m_nextSend) return;
             m_nextSend = Time.unscaledTime + c_send_interval;
@@ -93,7 +78,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Platforms in a level that was just keyed, so the host can send where they are.</summary>
         public void IndexLevel(M_Level level) {
             foreach (var platform in level.GetComponentsInChildren<UT_Platform>(true)) {
                 if (platform != null && WKTContentSeeding.TryGetKey(platform, out var key))
@@ -122,7 +106,6 @@ namespace WhiteKnuckleTogether {
                 !reader.TryGetFloat(out var value) || !reader.TryGetFloat(out var speed) || float.IsNaN(value) || float.IsNaN(speed)) return;
             var kind = (WKTMovingPartKind)kindByte;
             if (m_network.Mode == NetworkMode.Host) {
-                // Clients only move doors by hand; platforms and cranes are the host's.
                 if (sender.IsHost || kind != WKTMovingPartKind.Door) return;
                 Send(kind, key, value, speed, sender);
             }
@@ -139,7 +122,6 @@ namespace WhiteKnuckleTogether {
                         platform.SetMoveSpeed(speed);
                         break;
                     case WKTMovingPartKind.Crane when m_cranes.TryGetValue(key, out var crane) && crane != null:
-                        // Its own Update turns the cab and sets the tether from these, and carries on from them until the next.
                         s_craneAngle(crane) = value;
                         s_craneTether(crane) = speed;
                         break;
@@ -151,7 +133,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Moves a door to an open amount the way a crank does, so its own sounds and finish events play here too.</summary>
         private static void MoveDoorTo(UT_Door door, float amount) {
             if (door.moveSpeed <= 0f) return;
             var delta = (amount - s_doorAmount(door)) / door.moveSpeed;

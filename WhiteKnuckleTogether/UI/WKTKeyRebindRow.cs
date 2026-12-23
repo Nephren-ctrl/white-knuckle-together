@@ -6,18 +6,11 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A row of the game's Controls tab that rebinds one <see cref="WKTKeyBinding"/>. Cloned from one of the game's own rebind
-    /// rows with its Rewired binder stripped. Clicking the key captures the next key or extra mouse button pressed, Escape
-    /// cancels, and the row's reset and remove buttons restore the default key or clear it.
-    /// </summary>
     internal sealed class WKTKeyRebindRow : MonoBehaviour {
         public const float CAPTURE_TIMEOUT = 5f;
         private const string c_listening_text = "Listening...";
         private const string c_ui_map_category = "UI";
-        /// <summary>Every key and mouse button, but no joystick buttons: <c>KeyCode.JoystickButton0</c> starts them.</summary>
         private static readonly KeyCode[] s_capturableKeys = BuildCapturableKeys();
-        /// <summary>The frame the last capture ended. The key that ended it must not also close the settings menu.</summary>
         private static int s_captureEndFrame = -1;
         private WKTKeyBinding? m_binding;
         private TMP_Text? m_keyText;
@@ -25,7 +18,6 @@ namespace WhiteKnuckleTogether {
         private int m_captureStartFrame;
         private bool m_isCapturing;
 
-        /// <summary>A capture is running or just ended, so Escape belongs to it and not to the settings menu.</summary>
         public static bool OwnsEscape => WKTKeyBinding.IsCapturing || Time.frameCount <= s_captureEndFrame + 1;
 
         [UsedImplicitly]
@@ -46,7 +38,6 @@ namespace WhiteKnuckleTogether {
             EndCapture();
         }
 
-        /// <summary>Binds this row to <paramref name="binding"/>. <paramref name="keyText"/> shows the bound key on the rebind button.</summary>
         public void Setup(WKTKeyBinding binding, Button rebindButton, Button? resetButton, Button? removeButton, TMP_Text keyText) {
             m_binding = binding;
             m_keyText = keyText;
@@ -58,7 +49,6 @@ namespace WhiteKnuckleTogether {
             RefreshText();
         }
 
-        /// <summary>A short name for <paramref name="key"/> as the Controls tab shows it.</summary>
         public static string FormatKey(KeyCode key) {
             switch (key) {
                 case KeyCode.None: return "None";
@@ -82,7 +72,6 @@ namespace WhiteKnuckleTogether {
             return SpaceWords(key.ToString());
         }
 
-        /// <summary>Whether <paramref name="key"/> may be bound. The left and right mouse buttons are the hands.</summary>
         public static bool IsBindable(KeyCode key) => key != KeyCode.None && key != KeyCode.Mouse0 && key != KeyCode.Mouse1 &&
                                                      key != KeyCode.Escape && key < KeyCode.JoystickButton0;
 
@@ -137,7 +126,6 @@ namespace WhiteKnuckleTogether {
             return false;
         }
 
-        /// <summary>The menu's own navigation would otherwise also act on the captured key, as in the game's own rebinding.</summary>
         private static void SetUIMapsEnabled(bool enabled) {
             if (!ReInput.isReady) return;
             var player = InputManager.GetPlayerInput();

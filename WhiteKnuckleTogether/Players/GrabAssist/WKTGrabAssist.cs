@@ -6,29 +6,11 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Grab Assists (a lobby option): holding grab with an empty hand in focus mode (or without focus mode, if the player turned
-    /// that setting off) holds it out open, shown green to the others. Grabbing toward another player's open hand, from a
-    /// little further than a normal grab reaches, takes hold of it. Both players
-    /// then hang from each other like from a handhold, each from the point where the other holds their hand out, so the two
-    /// pull on each other like a tug of war. A player standing on the ground is pulled far less than one in the air, so they
-    /// can haul the other up; a player held up by nothing solid can lift nobody, so two players holding each other cannot fly.
-    /// Either letting go, dying or leaving frees both hands.
-    /// <para>
-    /// Each machine moves only its own player: the game's own hanging does the pulling, toward a stand-in handhold the mod
-    /// moves with the other player's body. The host decides who holds whom, so no hand is ever taken twice.
-    /// </para>
-    /// </summary>
     internal sealed class WKTGrabAssist : MonoBehaviour {
         private const int c_hands = WKTHandLink.HAND_COUNT;
-        /// <summary>How often a hand that keeps grabbing toward an open hand asks the host again.</summary>
         private const float c_request_interval = 0.25f;
         private const string c_hold_name = "WKT Grab Assist Hold";
         private static readonly Vector3 s_localOpenOffset = new(0.2f, -0.1f, 1.1f);
-        /// <summary>
-        /// The game's focus mode (held or toggled), in which hands ignore handholds. With <see cref="WKTConfig.GrabAssistsNeedFocus"/>
-        /// on, a hand is only offered in it, so a climbing grab never holds a hand out by accident.
-        /// </summary>
         private static readonly Func<ENT_Player, bool> s_isFocusModeActive =
             AccessTools.MethodDelegate<Func<ENT_Player, bool>>(AccessTools.Method(typeof(ENT_Player), "IsFocusModeActive"));
         private readonly WKTHandLinkTable m_links = new();
@@ -71,7 +53,6 @@ namespace WhiteKnuckleTogether {
 
         #region Local hands
 
-        /// <summary>Asks to take hold of an open hand the local hand grabs toward with nothing in it.</summary>
         private void TryReach(ENT_Player player, WKTPlayerSync players, WKTPlayer local, byte hand) {
             var playerHand = player.hands[hand];
             if (playerHand == null || playerHand.interactState != ENT_Player.InteractType.none || playerHand.inventoryHand?.currentItem != null ||
@@ -103,7 +84,6 @@ namespace WhiteKnuckleTogether {
                 Send(request);
         }
 
-        /// <summary>Keeps the stand-in handhold where the partner holds their hand out, and notices the local hand letting go.</summary>
         private void FollowPartner(ENT_Player player, WKTPlayerSync players, byte hand, byte partnerId, byte partnerHand) {
             var hold = m_holds[hand];
             var playerHand = player.hands[hand];
@@ -119,7 +99,6 @@ namespace WhiteKnuckleTogether {
             hold.transform.position = WKTGrabAssistMath.LimitRise(wanted, hold.transform.position.y, anchored);
         }
 
-        /// <summary>Takes hold of the partner's hand on this machine, through a stand-in handhold.</summary>
         private void Attach(byte hand, byte partnerId, byte partnerHand) {
             var player = ENT_Player.playerObject;
             var players = WKTPlayerSync.Instance;
@@ -128,7 +107,6 @@ namespace WhiteKnuckleTogether {
                 return;
             }
             var playerHand = player.hands[hand];
-            // The hand grabbed something else in the meantime, or holds an item now.
             if (playerHand == null || playerHand.interactState != ENT_Player.InteractType.none || playerHand.inventoryHand?.currentItem != null) {
                 SendRelease(hand);
                 return;
@@ -142,7 +120,6 @@ namespace WhiteKnuckleTogether {
             playerHand.GrabHold(hold.transform, hold.transform.position);
         }
 
-        /// <summary>The local hand let go: frees the link everywhere.</summary>
         private void LetGo(byte hand) {
             var local = m_network.LocalPlayer;
             if (local == null || !m_links.IsLinked(local.Id, hand)) return;
@@ -159,7 +136,6 @@ namespace WhiteKnuckleTogether {
                 player.StopInteraction(hand);
         }
 
-        /// <summary>A copy of the game's own stand-in handhold for this hand (made for its "grab anything" buff), kept hidden until used.</summary>
         private CL_Handhold? EnsureHold(ENT_Player player, byte hand) {
             if (m_holds[hand] != null) return m_holds[hand];
             var fakes = player.grabAnywhereFakeHandholds;
@@ -182,7 +158,6 @@ namespace WhiteKnuckleTogether {
             return player.camTransform.TransformPoint(offset);
         }
 
-        /// <summary>Whether the local player holds a hand out to be taken: <see cref="WKTGrabAssistMath.IsOffering"/>.</summary>
         public static bool IsOffering(ENT_Player player, bool holdsItem, bool grabHeld) =>
             WKTGrabAssistMath.IsOffering(holdsItem, grabHeld, IsFocusRequired, grabHeld && !holdsItem && s_isFocusModeActive(player));
 
@@ -223,7 +198,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Host only: links the hands if both are free, the taken one is open, and the taker is close enough to it.</summary>
         private void HostHandleRequest(WKTPlayer requester, in WKTHandLink request) {
             if (!m_network.Session.GrabAssists || !m_links.CanLink(request.PlayerId, request.Hand, request.OtherId, request.OtherHand)) return;
             if (WKTPlayerDeaths.IsDead(request.PlayerId) || WKTPlayerDeaths.IsDead(request.OtherId)) return;
@@ -235,7 +209,6 @@ namespace WhiteKnuckleTogether {
             ApplyLink(link);
         }
 
-        /// <summary>Host only: whether the hand is open as the host sees it, and the requester within reach of it.</summary>
         private bool IsOpenNear(byte otherId, byte otherHand, WKTPlayer requester) {
             var player = ENT_Player.playerObject;
             var players = WKTPlayerSync.Instance;
@@ -243,7 +216,6 @@ namespace WhiteKnuckleTogether {
             var local = m_network.LocalPlayer;
             Vector3 handPoint;
             if (local != null && otherId == local.Id) {
-                // The host's own hand: open if it is offered as the others see it.
                 var hand = player.hands[otherHand];
                 if (hand == null || hand.interactState != ENT_Player.InteractType.none ||
                     !WKTGrabAssistMath.IsOffering(hand.inventoryHand?.currentItem != null, IsGrabHeld(hand), IsFocusRequired, s_isFocusModeActive(player)))
@@ -301,7 +273,6 @@ namespace WhiteKnuckleTogether {
                 HostRelease(local.Id, hand);
                 return;
             }
-            // Freed here at once, so the hand can reach again; the host confirms for everyone.
             m_links.Release(local.Id, hand);
             Send(new WKTHandLink(WKTHandLinkKind.Release, local.Id, hand));
         }

@@ -5,11 +5,6 @@ using Object = UnityEngine.Object;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Where another player's item aims, shown in the world: the glowing spot a blink eye or translocator will take them to
-    /// while they squeeze it. The holder sends the spot ten times a second while aiming, and once when they stop; others show
-    /// a copy of that item's own target effect and light there. Owned by <see cref="WKTPlayerSync"/>.
-    /// </summary>
     internal sealed class WKTAimMarkers {
         private const float c_send_interval = 0.1f;
         private const float c_follow_rate = 20f;
@@ -31,7 +26,6 @@ namespace WhiteKnuckleTogether {
             marker.Destroy();
         }
 
-        /// <summary>Sends where the local player's blink item aims, while they squeeze it.</summary>
         public void Update(ENT_Player player) {
             if (m_network.LocalPlayer is not { } local) return;
             var aiming = FindAiming(player, out var prefab, out var position);
@@ -92,7 +86,6 @@ namespace WhiteKnuckleTogether {
             marker.Target = WKTWorldOffset.FromWire(position, WKTWorldOffset.Get());
         }
 
-        /// <summary>Moves the shown markers smoothly toward where their players aim.</summary>
         public void Follow() {
             foreach (var marker in m_markers.Values)
                 marker.Follow(Time.deltaTime * c_follow_rate);

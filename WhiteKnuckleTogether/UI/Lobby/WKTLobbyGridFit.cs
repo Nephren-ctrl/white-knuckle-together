@@ -5,15 +5,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Widens a lobby settings grid's cells to fill the settings section, which takes whatever room the player list leaves:
-    /// the grid is built for the section's narrowest width. Each cell's texts (a toggle's label, a dropdown's title and
-    /// choice) then end at the cell's right edge, shrinking down to <see cref="MIN_TEXT_SCALE"/> of their size to fit before
-    /// they are cut short, so none runs under the next cell. Redone whenever that width changes.
-    /// </summary>
     [RequireComponent(typeof(GridLayoutGroup))]
     internal sealed class WKTLobbyGridFit : MonoBehaviour {
-        /// <summary>How small a cell's text may shrink, as a fraction of its own size, before it is cut short.</summary>
         public const float MIN_TEXT_SCALE = 0.7f;
         private static readonly List<TMP_Text> s_texts = new();
         private readonly List<(TMP_Text Text, float Size, float RightMargin)> m_texts = new();
@@ -30,7 +23,6 @@ namespace WhiteKnuckleTogether {
 
         [UsedImplicitly]
         private void LateUpdate() {
-            // A frame after the cells changed, once the layout has placed them.
             if (m_textsPending) {
                 m_textsPending = false;
                 FitTexts();
@@ -53,7 +45,6 @@ namespace WhiteKnuckleTogether {
                 if (text == null || text.transform.parent == null) continue;
                 var cell = FindCell(text.transform);
                 if (cell == null) continue;
-                // Measured with the text's own margin, then cut back to the cell's edge.
                 var margin = text.margin;
                 margin.z = rightMargin;
                 text.margin = margin;
@@ -69,7 +60,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Every shown text in the cells, with the size and right margin it was made with.</summary>
         private void CollectTexts() {
             GetComponentsInChildren(false, s_texts);
             foreach (var text in s_texts)
@@ -77,7 +67,6 @@ namespace WhiteKnuckleTogether {
             s_texts.Clear();
         }
 
-        /// <summary>The grid cell <paramref name="target"/> is in: the grid's child it sits under.</summary>
         private RectTransform? FindCell(Transform target) {
             var current = target;
             while (current.parent != null && current.parent != transform)

@@ -2,18 +2,6 @@ using System;
 using System.Collections.Generic;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Host side record of which machine simulates each world object. Each object is owned by:
-    /// <list type="number">
-    /// <item>the one living player holding it;</item>
-    /// <item>the host, when two or more players hold it;</item>
-    /// <item>otherwise the living player the enemy is engaged with;</item>
-    /// <item>otherwise the host.</item>
-    /// </list>
-    /// Engagement switches are held back by <see cref="MinHold"/> and <see cref="DamageCooldown"/> so authority does not
-    /// bounce between players. Objects are told apart by <typeparamref name="THandle"/>: an entity's handle, or a rope's key.
-    /// Pure, so it can be tested without Unity, and allocation free once warm.
-    /// </summary>
     internal sealed class WKTAuthorityTable<THandle> where THandle : unmanaged, IEquatable<THandle> {
         public const byte HOST = WKTAuthorityTable.HOST;
         public const byte NOBODY = WKTAuthorityTable.NOBODY;
@@ -21,18 +9,12 @@ namespace WhiteKnuckleTogether {
         private readonly List<THandle> m_scratch = new();
         private readonly Func<byte, bool> m_isEligible;
 
-        /// <summary>The host's own player id. A grab or engagement by it means <see cref="HOST"/>.</summary>
         public byte HostId { get; set; } = HOST;
         public double MinHold { get; }
         public double DamageCooldown { get; }
-        /// <summary>How long a client owner may go unheard before the host takes the object back.</summary>
         public double Timeout { get; }
         public int Count => m_records.Count;
 
-        /// <param name="isEligible">Whether a player id is connected and alive, and so may own an object.</param>
-        /// <param name="minHold">How long an engagement stands before a closer player or the AI may change it.</param>
-        /// <param name="damageCooldown">How long after a hit took an enemy over before another hit may.</param>
-        /// <param name="timeout">How long a client owner may go unheard.</param>
         public WKTAuthorityTable(Func<byte, bool> isEligible, double minHold, double damageCooldown, double timeout) {
             m_isEligible = isEligible;
             MinHold = minHold;
@@ -46,14 +28,12 @@ namespace WhiteKnuckleTogether {
 
         public byte EngagedOf(THandle handle) =>m_records.TryGetValue(handle, out var record) ? record.Engaged : NOBODY;
 
-        /// <summary><paramref name="playerId"/> grabbed the object. True if its owner changed, which is then in <paramref name="owner"/>.</summary>
         public bool Grab(THandle handle, byte playerId, double now, out byte owner) {
             var record = Get(handle);
             record.Grabbers.Add(playerId);
             return Commit(handle, record, now, out owner);
         }
 
-        /// <summary><paramref name="playerId"/> let go of the object. True if its owner changed.</summary>
         public bool Release(THandle handle, byte playerId, double now, out byte owner) {
             if (!m_records.TryGetValue(handle, out var record) || !record.Grabbers.Remove(playerId)) {
                 owner = OwnerOf(handle);
@@ -62,11 +42,6 @@ namespace WhiteKnuckleTogether {
             return Commit(handle, record, now, out owner);
         }
 
-        /// <summary>
-        /// The enemy's engaged player should become <paramref name="playerId"/> (or <see cref="NOBODY"/>) for
-        /// <paramref name="reason"/>. Ignored if a hold time forbids it or the player may not own anything. True if the
-        /// owner changed.
-        /// </summary>
         public bool SetEngaged(THandle handle, byte playerId, WKTEngageReason reason, double now, out byte owner) {
             var record = Get(handle);
             if (record.Engaged == playerId || !MayEngage(record, playerId, reason, now)) {
@@ -80,7 +55,6 @@ namespace WhiteKnuckleTogether {
             return Commit(handle, record, now, out owner);
         }
 
-        /// <summary>A state from <paramref name="playerId"/>. True if they own the object, which keeps their authority alive.</summary>
         public bool Heard(THandle handle, byte playerId, double now) {
             if (!m_records.TryGetValue(handle, out var record) || record.Owner != playerId) return false;
             record.LastHeard = now;
@@ -88,10 +62,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>
-        /// <paramref name="playerId"/> died or left: they hold nothing and engage nothing. Every owner change goes into
-        /// <paramref name="changes"/>.
-        /// </summary>
         public void OnPlayerGone(byte playerId, double now, List<Change> changes) {
             CollectKeys();
             foreach (var handle in m_scratch) {
@@ -107,11 +77,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Takes back every object whose client owner went unheard for longer than <see cref="Timeout"/>, as if that owner
-        /// let go and disengaged, and forgets objects idle for longer than the hold times. Every owner change goes into
-        /// <paramref name="changes"/>.
-        /// </summary>
         public void Expire(double now, List<Change> changes) {
             CollectKeys();
             foreach (var handle in m_scratch) {
@@ -131,7 +96,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The object is gone.</summary>
         public void Forget(THandle handle) => m_records.Remove(handle);
 
         public void Clear() => m_records.Clear();
@@ -151,7 +115,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The host's, held by nobody, engaged with nobody, and no longer within a hold time that must be remembered.</summary>
         private bool IsIdle(in Record record, double now) =>
             record.Owner == HOST && record.Grabbers.Count == 0 && record.Engaged == NOBODY && now - record.EngagedAt >= MinHold &&
             now - record.DamagedAt >= DamageCooldown;
@@ -208,13 +171,10 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>The ownership rules every <see cref="WKTAuthorityTable{THandle}"/> follows.</summary>
     internal static class WKTAuthorityTable {
-        /// <summary>The owner value meaning the host simulates the object, and the engaged value meaning nobody.</summary>
         public const byte HOST = 255;
         public const byte NOBODY = 255;
 
-        /// <summary>The machine that should simulate an object held by <paramref name="grabbers"/> and engaged with <paramref name="engaged"/>.</summary>
         public static byte Resolve(in WKTGrabberSet grabbers, byte engaged, Func<byte, bool> isEligible, byte hostId) {
             var holder = HOST;
             var holders = 0;

@@ -6,17 +6,9 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Every method that decides what a level contains rolls from its own component's random stream during a multiplayer
-    /// run (see <see cref="WKTContentSeeding"/>), so every player gets the same enemies, items and props. Outside one the
-    /// prefix only reads one static and returns. Since v0.70 much of the game rolls from its own seeded random instead
-    /// (<c>CL_GameManager.GetSeededRandom</c>), which these streams do not touch: it is seeded from the object's place in its
-    /// level, the same on every machine (see <see cref="GetSeededRandom_Patch"/> for the cases it is not).
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.RunSync), HarmonyPatch]
     internal sealed class ContentRandom_Patch {
         private static readonly Dictionary<MethodBase, ulong> s_salts = new();
-        /// <summary>For each coroutine state machine, the fields that lead to the MonoBehaviour that started it.</summary>
         private static readonly Dictionary<Type, FieldInfo[]> s_ownerChains = new();
 
         [UsedImplicitly]
@@ -40,7 +32,6 @@ namespace WhiteKnuckleTogether {
                 __state = WKTContentSeeding.Enter(owner, salt);
         }
 
-        /// <summary>Runs even when the method throws, so the global random state is always restored.</summary>
         [UsedImplicitly]
         private static void Finalizer(WKTRandomStreams<UnityEngine.Random.State>.Token __state) => WKTContentSeeding.Exit(__state);
 

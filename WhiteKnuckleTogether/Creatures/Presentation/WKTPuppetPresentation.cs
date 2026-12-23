@@ -5,15 +5,7 @@ using UnityEngine;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The presenters (<see cref="WKTPuppetPresenterBase"/>) of a synced co-op run's world entities. Each entity of a covered
-    /// type gets one when it registers. The machine simulating it sends its state when it changes and once a second, to
-    /// players within <see cref="WKTEntityStateSender.RELEVANCE_DISTANCE"/>; a client's goes through the host. Every machine
-    /// where the entity is a puppet reads that state and runs the presenter each frame and physics step. Owned by
-    /// <see cref="WKTWorldSync"/>.
-    /// </summary>
     internal sealed class WKTPuppetPresentation {
-        /// <summary>How often an unchanged state is sent again, in seconds, so a lost packet is made up for.</summary>
         public const double KEYFRAME_INTERVAL = 1.0;
         private static readonly Dictionary<Type, Func<GameEntity, WKTPuppetPresenterBase>?> s_factories = new();
         private readonly WKTWorldSync m_sync;
@@ -29,7 +21,6 @@ namespace WhiteKnuckleTogether {
             m_network = network;
         }
 
-        /// <summary>The presenter type a creature type gets, if any, looking up its base types too. Cached per type.</summary>
         public static Func<GameEntity, WKTPuppetPresenterBase>? GetFactory(Type type) {
             if (s_factories.TryGetValue(type, out var factory)) return factory;
             for (var current = type; current != null && current != typeof(GameEntity) && factory == null; current = current.BaseType) {
@@ -43,7 +34,6 @@ namespace WhiteKnuckleTogether {
             return factory;
         }
 
-        /// <summary>A world object registered: covered creatures get their presenter.</summary>
         public void Register(WKTNetIdentity identity) {
             var entity = identity.Entity;
             if (entity == null || m_byIdentity.ContainsKey(identity.GetInstanceID())) return;
@@ -54,11 +44,9 @@ namespace WhiteKnuckleTogether {
             m_byIdentity[identity.GetInstanceID()] = entry;
         }
 
-        /// <summary>The presenter of a world entity, if it has one of that type.</summary>
         public T? Get<T>(Component entity) where T : WKTPuppetPresenterBase =>
             entity.TryGetComponent<WKTNetIdentity>(out var identity) && m_byIdentity.TryGetValue(identity.GetInstanceID(), out var entry) ? entry.Presenter as T : null;
 
-        /// <summary>This machine took over simulating a creature it showed as a puppet.</summary>
         public void OnTakenOver(WKTNetIdentity identity) {
             if (!m_byIdentity.TryGetValue(identity.GetInstanceID(), out var entry) || entry.Failed) return;
             try {
@@ -80,7 +68,6 @@ namespace WhiteKnuckleTogether {
             m_clock.Reset();
         }
 
-        /// <summary>Runs the puppets' presenters and, on a send tick, sends the states of the creatures simulated here.</summary>
         public void Update(double now) {
             var deltaTime = Time.deltaTime;
             foreach (var entry in m_entries) {
@@ -152,7 +139,6 @@ namespace WhiteKnuckleTogether {
             return writer;
         }
 
-        /// <summary>Host only: sends an entity's last state to every remote player near it, except <paramref name="except"/>.</summary>
         private void SendNear(WKTNetIdentity identity, Entry entry, WKTPlayer? except) {
             const float range_squared = WKTEntityStateSender.RELEVANCE_DISTANCE * WKTEntityStateSender.RELEVANCE_DISTANCE;
             var position = identity.transform.position;
@@ -167,16 +153,11 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// A state from the machine simulating an entity. A puppet shows it; the host passes on a client's to the other players
-        /// near it.
-        /// </summary>
         public void OnPresentation(WKTPlayer sender, NetDataReader reader) {
             if (!reader.TryGetUShort(out var handle) || !reader.TryGetByte(out var length) || reader.AvailableBytes < length) return;
             var end = reader.Position + length;
             if (!m_sync.TryGetIdentity(handle, out var identity) || !m_byIdentity.TryGetValue(identity!.GetInstanceID(), out var entry)) return;
             if (m_sync.IsHost) {
-                // Only the client simulating the entity speaks for it.
                 if (sender.IsHost || identity.Owner != sender.Id) return;
                 if (entry.State.Record(reader.RawData, reader.Position, length, Time.realtimeSinceStartupAsDouble, KEYFRAME_INTERVAL))
                     SendNear(identity, entry, sender);
@@ -192,7 +173,6 @@ namespace WhiteKnuckleTogether {
             public readonly WKTPuppetPresenterBase Presenter;
             public readonly WKTStateCache State = new(WKTPuppetPresenterBase.MAX_STATE_SIZE);
             public bool WarnedSize;
-            /// <summary>Set once the presenter threw: it is not run again, so one broken creature cannot stop the others.</summary>
             public bool Failed;
 
             public bool IsPuppet => !Failed && Identity != null && Identity.IsPuppet && Identity.Handle != 0;

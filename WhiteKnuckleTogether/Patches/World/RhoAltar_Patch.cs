@@ -5,10 +5,6 @@ using HarmonyLib;
 using JetBrains.Annotations;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Only the host's Rho altars take items (see <see cref="WKTRhoAltars"/>). <c>CheckTransform</c>, the altar's trigger zone
-    /// listener, only calls this.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_RhoAltar), nameof(ENV_RhoAltar.CheckItemObject))]
     internal sealed class RhoAltarCheck_Patch {
         [UsedImplicitly]
@@ -21,7 +17,6 @@ namespace WhiteKnuckleTogether {
         private static void Postfix(ENV_RhoAltar __instance, int __state) => WKTWorldSync.Instance?.RhoAltars.AfterCheck(__instance, __state);
     }
 
-    /// <summary>Only the host's Rho altars trade, for their payee. <c>Update</c> only calls this, and only after a take.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_RhoAltar), nameof(ENV_RhoAltar.Trade))]
     internal sealed class RhoAltarTrade_Patch {
         [UsedImplicitly]
@@ -31,10 +26,6 @@ namespace WhiteKnuckleTogether {
         private static void Finalizer() => WKTWorldSync.Instance?.RhoAltars.AfterTrade();
     }
 
-    /// <summary>
-    /// A Rho altar's delayed take (its <c>WaitToTake</c> coroutine, a local function of <c>CheckItemObject</c>) runs for the
-    /// player who dropped the item. It is nested in the compiler's closure classes, which hold the altar and the item.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class RhoAltarTake_Patch {
         private static FieldInfo[] s_altarPath = Array.Empty<FieldInfo>();
@@ -45,7 +36,6 @@ namespace WhiteKnuckleTogether {
             return moveNext ?? throw new InvalidOperationException("ENV_RhoAltar's WaitToTake coroutine was not found.");
         }
 
-        /// <summary>The fields leading from the coroutine to a value of <paramref name="type"/>, through the closure classes.</summary>
         public static FieldInfo[] FindPath(Type coroutine, Type type) {
             var path = new List<FieldInfo>();
             return TryFindPath(coroutine, type, path, 0) ? path.ToArray() : throw new InvalidOperationException($"ENV_RhoAltar's WaitToTake coroutine does not hold its {type.Name}.");
@@ -83,7 +73,6 @@ namespace WhiteKnuckleTogether {
             foreach (var field in owner.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)) {
                 path.Add(field);
                 if (field.FieldType == type) return true;
-                // Only the compiler's own closure classes are followed, nested in the altar.
                 if (field.FieldType.DeclaringType == typeof(ENV_RhoAltar) && field.FieldType.Name.StartsWith("<", StringComparison.Ordinal) &&
                     TryFindPath(field.FieldType, type, path, depth + 1)) return true;
                 path.RemoveAt(path.Count - 1);

@@ -4,11 +4,6 @@ using WhiteKnuckleTogether.Networking.LiteNetLib;
 using SendType = Steamworks.Data.SendType;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The lines from another player's hand to where their barnacle hook or grapple holds on. The holder sends each hand's
-    /// hold point ten times a second while it holds, and once when it lets go; others draw a line from that player's hand to it.
-    /// Owned by <see cref="WKTPlayerSync"/>.
-    /// </summary>
     internal sealed class WKTTethers {
         public const int HANDS = 2;
         private const float c_send_interval = 0.1f;
@@ -41,7 +36,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>Sends where the local player's hooks hold on.</summary>
         public void Update(ENT_Player player) {
             if (m_network.LocalPlayer is not { } local || Time.unscaledTime < m_nextSend) return;
             m_nextSend = Time.unscaledTime + c_send_interval;
@@ -102,7 +96,6 @@ namespace WhiteKnuckleTogether {
             (m_lines[playerId, hand] ??= CreateLine()).enabled = true;
         }
 
-        /// <summary>Draws each holding line from its player's hand, as shown here, to where it holds.</summary>
         public void Draw(WKTPlayerSync players) {
             for (var i = 0; i < WKTPlayerPositions.RemoteCount; i++) {
                 var id = WKTPlayerPositions.GetRemoteId(i);

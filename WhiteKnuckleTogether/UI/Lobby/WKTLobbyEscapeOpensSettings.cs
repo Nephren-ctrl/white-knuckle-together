@@ -6,12 +6,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// On the lobby's Back button, in place of the game's <see cref="UI_CloseButtonOnBack"/>: Escape opens the settings over
-    /// the lobby instead of pressing Back, which would leave it. Clicking Back still leaves. The lobby stays non-interactable
-    /// behind the settings, and closing them hands control back to the lobby rather than to the main menu, as the settings
-    /// screen would on its own.
-    /// </summary>
     internal sealed class WKTLobbyEscapeOpensSettings : MonoBehaviour {
         private static readonly AccessTools.FieldRef<UI_MenuScreen, UI_Menu> s_screenMenu = AccessTools.FieldRefAccess<UI_MenuScreen, UI_Menu>("menu");
         private static readonly List<UI_CloseButtonOnBack> s_otherBackButtons = new();
@@ -25,7 +19,6 @@ namespace WhiteKnuckleTogether {
 
         [UsedImplicitly]
         private void OnDisable() {
-            // The lobby closed under the settings: closing them now just returns to the main menu.
             StopAllCoroutines();
             if (m_settingsOpen && m_settings != null)
                 m_settings.closeEvent.RemoveListener(OnSettingsClosed);
@@ -36,7 +29,6 @@ namespace WhiteKnuckleTogether {
         private void Update() {
             if (m_settingsOpen || !Input.GetKeyDown(KeyCode.Escape) && !InputManager.GetButton("UIBackButton").Down) return;
             if (WKTChat.OwnsKeyboard || WKTKeyRebindRow.OwnsEscape || !m_back.IsInteractable() || IsTakenByAnotherWindow()) return;
-            // A frame later, like the game's own back buttons, so the settings' back button does not see this press and close them.
             StartCoroutine(OpenSettingsNextFrame());
         }
 
@@ -58,7 +50,6 @@ namespace WhiteKnuckleTogether {
             m_settings.Open();
         }
 
-        /// <summary>After the settings screen has handed control to the main menu: takes it back for the lobby.</summary>
         private void OnSettingsClosed() {
             m_settings!.closeEvent.RemoveListener(OnSettingsClosed);
             m_settingsOpen = false;
@@ -69,7 +60,6 @@ namespace WhiteKnuckleTogether {
                 m_lobbyGroup.interactable = true;
         }
 
-        /// <summary>A window open over the lobby (a trinket picker) closes on Escape itself.</summary>
         private bool IsTakenByAnotherWindow() {
             var panel = GetComponentInParent<UI_GamemodeScreen_Panel>();
             if (panel == null) return false;

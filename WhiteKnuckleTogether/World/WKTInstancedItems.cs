@@ -1,18 +1,7 @@
 using System;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The campaign's placed progression pickups, which every player gets their own of in a synced co-op run: the flashlights
-    /// and flare guns before and in the Teeth's shaft, the flashlight in the Abyss tram, and the handgun, its ammo, flare gun,
-    /// flashlight and trinket pouch in the computer safe rooms before the Nest. One player taking the only flashlight would
-    /// leave the others in the dark. Each machine keeps its own copy (<see cref="WKTLocalObject"/>); a dropped copy is an ordinary shared item.
-    /// <para>
-    /// Only the items placed in those rooms (or spawned there by a fixed spawner) count, by their level and their path in it.
-    /// Ammo enemies carry or drop is never instanced.
-    /// </para>
-    /// </summary>
     internal static class WKTInstancedItems {
-        /// <summary>A level name prefix, and the path below the level of an item or of the spawner that spawns it.</summary>
         private static readonly (string Level, string Path)[] s_placed = {
             ("M3_Habitation_Entryway_01", "Sections/Gateway/M3_Habitation_Entryway/M3_Habitation_Entryway/Habitation_Entryway_Root/Structure_I2_GateControlFacility_Spawn/Structure_I2_GateControlFacility/Item_Flashlight"),
             ("M3_Habitation_Shaft_Intro", "Entities/Item_Flashlight"),
@@ -41,16 +30,11 @@ namespace WhiteKnuckleTogether {
             ("M5_Nest_Endless_Transition_Intro", "Entities/Items/Handgun")
         };
 
-        /// <summary>Whether <paramref name="item"/> is one of the placed progression pickups.</summary>
         public static bool IsInstanced(Item_Object item) {
             var level = item.GetComponentInParent<M_Level>(true);
             return level != null && IsListed(level.name, WKTGatherCheck.PathBelow(item.transform, level.transform));
         }
 
-        /// <summary>
-        /// Whether the item at <paramref name="path"/> below level <paramref name="levelName"/> is listed: the listed path
-        /// itself, or anything below it (what a listed spawner spawns, the items of a listed group).
-        /// </summary>
         public static bool IsListed(string levelName, string path) {
             foreach (var (level, placed) in s_placed) {
                 if (!levelName.StartsWith(level, StringComparison.Ordinal) || !path.StartsWith(placed, StringComparison.Ordinal)) continue;

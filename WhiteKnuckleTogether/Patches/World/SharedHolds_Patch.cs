@@ -6,7 +6,6 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>The local player grabbing a handhold on a flier rides it: its simulation moves to whoever should have it now.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(CL_Handhold), nameof(CL_Handhold.Interact))]
     internal sealed class HandholdInteract_Patch {
         [UsedImplicitly]
@@ -17,7 +16,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>The local player letting go of the last handhold of a flier they ride stops riding it.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(CL_Handhold), nameof(CL_Handhold.StopInteract))]
     internal sealed class HandholdStopInteract_Patch {
         [UsedImplicitly]
@@ -28,12 +26,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A flier's steering runs only where the flier is simulated. A puppet flier the local player rides only keeps the hands
-    /// on it and shows it ridden, and its timer for the local player recharges while they are off it; its pose comes from the
-    /// machine simulating it. Where it is simulated, a buck of the local player is shown to everyone. On the host, a flier
-    /// remote players ride is steered by all its riders afterwards.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(HandholdModule_FlierSteering), nameof(HandholdModule_FlierSteering.LateUpdate))]
     internal sealed class FlierSteering_Patch {
         private static readonly AccessTools.FieldRef<HandholdModule, CL_Handhold> s_handhold = AccessTools.FieldRefAccess<HandholdModule, CL_Handhold>("handhold");
@@ -71,7 +63,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>Jumping off a puppet flier boosts it on the machine simulating it, which the rider's steering tells.</summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class FlierSteeringJump_Patch {
         public static IEnumerable<MethodBase> GetTargets() {
@@ -92,10 +83,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// Holding a prop another machine simulates keeps pulling the local player toward it as the game does, but the prop
-    /// itself is a kinematic puppet whose motion comes from that machine, so the game's velocity writes to it are skipped.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class PuppetPropVelocity_Patch {
         public static readonly MethodInfo SetLinearVelocity = AccessTools.PropertySetter(typeof(Rigidbody), nameof(Rigidbody.linearVelocity));
@@ -118,11 +105,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// The game pulls a player toward a prop they hold once it is out of reach, so they hang from it. A prop other players
-    /// hold too hangs from them: its pull keeps no lift (see <see cref="WKTHoldMath.HangForce"/>), or one player lifting a
-    /// prop would carry another who grabbed it into the air. A stuck prop still holds a player up.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENT_Player), nameof(ENT_Player.GrabPropUpdate))]
     internal sealed class PropHangLift_Patch {
         public static readonly MethodInfo PlayerAddForce = AccessTools.Method(typeof(ENT_Player), nameof(ENT_Player.AddForce), new[] { typeof(Vector3), typeof(string) });
@@ -142,7 +124,6 @@ namespace WhiteKnuckleTogether {
             return result;
         }
 
-        /// <summary>In place of the player's own <c>AddForce</c> in their prop hold.</summary>
         public static void AddHangForce(GameEntity self, Vector3 force, string source) =>
             self.AddForce(WKTHoldMath.HangForce(force, IsAnchored(self)), source);
 
@@ -154,12 +135,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// The game drags a player toward a prop they hold out of reach less the faster the prop moves. A client's copy of a prop
-    /// others hold too is a kinematic puppet that reads as still, so the client was always dragged; on the host the same
-    /// prop moves, pulled by the client, so the host never was and had the upper hand. While others hold it too, its speed
-    /// reads as none here as well, so every holder is dragged alike.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENT_Player), nameof(ENT_Player.GrabPropUpdate))]
     internal sealed class SharedPropDrag_Patch {
         public static readonly MethodInfo GetLinearVelocity = AccessTools.PropertyGetter(typeof(Rigidbody), nameof(Rigidbody.linearVelocity));
@@ -173,7 +148,6 @@ namespace WhiteKnuckleTogether {
             return result;
         }
 
-        /// <summary>In place of the held prop's <c>linearVelocity</c>, read for how hard it drags its holder.</summary>
         public static Vector3 DragVelocity(Rigidbody body) {
             var sync = WKTWorldSync.Instance;
             if (sync == null || !body.TryGetComponent<WKTNetIdentity>(out var identity) || !sync.SharedHolds.IsHeldByOthers(identity)) return body.linearVelocity;

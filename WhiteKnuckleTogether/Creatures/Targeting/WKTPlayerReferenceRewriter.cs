@@ -6,36 +6,24 @@ using HarmonyLib;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// Rewrites enemy code written for a single player so it acts on whichever player that enemy engages (see
-    /// <see cref="WKTTargets"/>). Reads of the player's transform and camera, death checks, and effects on the player become
-    /// calls into <see cref="WKTTargets"/> that also get the enemy itself, pushed by a "self" loader built per method.
-    /// </summary>
     internal static class WKTPlayerReferenceRewriter {
         private const BindingFlags c_any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         public static readonly MethodInfo TransformFor = AccessTools.Method(typeof(WKTTargets), nameof(WKTTargets.TransformFor));
         private static readonly FieldInfo s_controller = AccessTools.Field(typeof(ENT_Player), nameof(ENT_Player.cCon));
         private static readonly MethodInfo s_controllerVelocity = AccessTools.PropertyGetter(typeof(CharacterController), nameof(CharacterController.velocity));
         private static readonly MethodInfo s_velocityOf = Target(nameof(WKTTargets.VelocityOf));
-        /// <summary>Each call on the player, and the <see cref="WKTTargets"/> method taking its receiver, its arguments, then self.</summary>
         public static readonly Dictionary<MethodBase, MethodInfo> CallReplacements = BuildCallReplacements();
-        /// <summary>Each field read on the player, and the <see cref="WKTTargets"/> method taking the receiver, then self.</summary>
         public static readonly Dictionary<FieldInfo, MethodInfo> FieldReplacements = new() {
             { AccessTools.Field(typeof(ENT_Player), nameof(ENT_Player.cam)), Target(nameof(WKTTargets.CamOf)) },
             { AccessTools.Field(typeof(GameEntity), nameof(GameEntity.dead)), Target(nameof(WKTTargets.DeadOf)) }
         };
 
-        /// <summary>
-        /// Rewrites <paramref name="instructions"/>, pushing self with <paramref name="selfLoader"/> before each replacement.
-        /// Returns the number of rewrites in <paramref name="count"/>.
-        /// </summary>
         public static List<CodeInstruction> Rewrite(IEnumerable<CodeInstruction> instructions, IReadOnlyList<CodeInstruction> selfLoader, out int count) {
             var list = new List<CodeInstruction>(instructions);
             count = 0;
             for (var i = 0; i < list.Count; i++) {
                 var instruction = list[i];
                 if (WKTCallRewriter.LoadsLocalPlayer(instruction) && i + 1 < list.Count && list[i + 1].Calls(WKTCallRewriter.GetTransform)) {
-                    // player.transform: self, then the target's transform.
                     list.RemoveAt(i + 1);
                     list.RemoveAt(i);
                     var inserted = InsertSelf(list, i, selfLoader, instruction);
@@ -45,7 +33,6 @@ namespace WhiteKnuckleTogether {
                     continue;
                 }
                 if (instruction.opcode == OpCodes.Ldfld && Equals(instruction.operand, s_controller) && i + 1 < list.Count && list[i + 1].Calls(s_controllerVelocity)) {
-                    // player.cCon.velocity, such as a barnacle tongue leading its aim: the target's velocity.
                     list.RemoveAt(i + 1);
                     i += InsertSelf(list, i, selfLoader, instruction);
                     list[i] = new CodeInstruction(OpCodes.Call, s_velocityOf);
@@ -53,13 +40,11 @@ namespace WhiteKnuckleTogether {
                     continue;
                 }
                 MethodInfo? replacement = null;
-                // Only virtual calls: a non-virtual call is an override calling its base, which dispatching again would loop.
                 if (instruction.operand is MethodBase method && instruction.opcode == OpCodes.Callvirt)
                     CallReplacements.TryGetValue(method, out replacement);
                 else if (instruction.operand is FieldInfo field && instruction.opcode == OpCodes.Ldfld)
                     FieldReplacements.TryGetValue(field, out replacement);
                 if (replacement == null) continue;
-                // Arguments are already on the stack: self goes on top, then the replacement takes them all.
                 var selfCount = InsertSelf(list, i, selfLoader, instruction);
                 i += selfCount;
                 list[i] = new CodeInstruction(OpCodes.Call, replacement);
@@ -68,11 +53,6 @@ namespace WhiteKnuckleTogether {
             return list;
         }
 
-        /// <summary>
-        /// The instructions that push the enemy a method belongs to: <c>this</c> for a component, the component a coroutine
-        /// or closure was started from, or the component a helper object holds. Null pushes when there is none, which makes
-        /// every replacement act on the local player as before.
-        /// </summary>
         public static List<CodeInstruction> BuildSelfLoader(MethodBase method) {
             var loader = new List<CodeInstruction>();
             var type = method.DeclaringType;
@@ -100,7 +80,6 @@ namespace WhiteKnuckleTogether {
             return loader;
         }
 
-        /// <summary>Inserts copies of <paramref name="selfLoader"/> at <paramref name="index"/>, taking over the labels and blocks of <paramref name="from"/>.</summary>
         private static int InsertSelf(List<CodeInstruction> list, int index, IReadOnlyList<CodeInstruction> selfLoader, CodeInstruction from) {
             for (var j = 0; j < selfLoader.Count; j++) {
                 var copy = new CodeInstruction(selfLoader[j].opcode, selfLoader[j].operand);

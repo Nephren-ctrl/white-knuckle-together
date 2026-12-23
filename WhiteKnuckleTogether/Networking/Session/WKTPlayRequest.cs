@@ -1,5 +1,4 @@
 namespace WhiteKnuckleTogether {
-    /// <summary>Decides what pressing Play does. Pure, so it can be tested without the game.</summary>
     public static class WKTPlayRequest {
         public static WKTPlayAction Decide(NetworkMode mode, bool isMultiplayerGamemode) {
             switch (mode) {

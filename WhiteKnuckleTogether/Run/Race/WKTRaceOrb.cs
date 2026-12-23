@@ -2,11 +2,6 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The race orb as seen: a huge sphere drawn with the mod's own shader (WKT_RaceOrb in the asset bundle), clear up close
-    /// and more opaque the further each part of it is, so its distance reads at a glance, with two of the game's cloud
-    /// textures churning across it. Falls back to a faint see-through sphere if the bundle is missing.
-    /// </summary>
     internal sealed class WKTRaceOrb {
         private const string c_shader = "WKT_RaceOrb";
         private const string c_fallback_shader = "Sprites/Default";
@@ -27,7 +22,6 @@ namespace WhiteKnuckleTogether {
             sphere.name = "WKT Race Orb";
             Object.Destroy(sphere.GetComponent<Collider>());
             m_transform = sphere.transform;
-            // Unity's sphere is 1 across.
             m_transform.localScale = Vector3.one * (radius * 2f);
             var renderer = sphere.GetComponent<MeshRenderer>();
             renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -35,7 +29,6 @@ namespace WhiteKnuckleTogether {
             if (WKTAssets.TryLoadShader(c_shader, out var shader)) {
                 m_material = new Material(shader);
                 m_material.SetColor(s_colorId, s_color);
-                // Most opaque across the orb's far side.
                 m_material.SetFloat(s_farDistance, radius * 2f);
                 m_material.SetFloat(s_radiusId, radius);
                 SetCloud(m_material, s_cloudAId, c_cloud_a);
@@ -47,10 +40,6 @@ namespace WhiteKnuckleTogether {
             renderer.sharedMaterial = m_material;
         }
 
-        /// <summary>
-        /// Gives the orb a cloud texture, filtered by point and tiled like the game's own pixel-crisp textures. Without it the
-        /// orb is still drawn, just without clouds.
-        /// </summary>
         private static void SetCloud(Material material, int property, string name) {
             if (!WKTAssets.TryLoad<Texture2D>(name, out var texture)) return;
             texture.filterMode = FilterMode.Point;

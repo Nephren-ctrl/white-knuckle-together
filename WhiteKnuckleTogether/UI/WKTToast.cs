@@ -4,10 +4,6 @@ using UnityEngine;
 using UnityEngine.UI;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A short message in the top right corner that fades out on its own, above every menu and the HUD. Survives scene
-    /// loads, so a message shown just before one stays up. Only multiplayer code shows it, so singleplayer never creates it.
-    /// </summary>
     internal sealed class WKTToast : MonoBehaviour {
         private const float c_hold_seconds = 3f;
         private const float c_fade_seconds = 0.75f;
@@ -39,14 +35,12 @@ namespace WhiteKnuckleTogether {
                 s_instance = null;
         }
 
-        /// <summary>Shows <paramref name="message"/>, replacing any message still showing.</summary>
         public static void Show(string message) {
             if (s_instance == null)
                 s_instance = Create();
             s_instance.ShowMessage(message);
         }
 
-        /// <summary>Removes the toast, such as when the mod shuts down.</summary>
         public static void DestroyInstance() {
             if (s_instance != null)
                 Destroy(s_instance.gameObject);
@@ -56,7 +50,6 @@ namespace WhiteKnuckleTogether {
         private void ShowMessage(string message) {
             WKTGameFont.Adopt(m_text);
             m_text.text = message;
-            // Below the wait panel while it shows, which shares the corner.
             var waitHeight = WKTWaitHud.VisibleHeight;
             ((RectTransform)m_text.transform.parent).anchoredPosition = new Vector2(-c_margin, -c_margin - (waitHeight > 0f ? waitHeight + c_gap : 0f));
             m_group.alpha = 1f;

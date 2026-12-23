@@ -3,11 +3,6 @@ using System.Collections.Generic;
 using WhiteKnuckleTogether.Networking.LiteNetLib;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// A set of progression: unlocked <c>ProgressionUnlock</c> ids, flagged achievement ids, true save flags, and facility
-    /// upgrades. Used both for one player's real progression and for the session's shared (intersected) progression.
-    /// Anything missing from a profile counts as locked, so every limit here can only ever hide content, never reveal it.
-    /// </summary>
     public sealed class WKTProgressionProfile {
         private static readonly Func<WKTProgressionProfile, HashSet<string>> s_unlocksOf = p => p.m_unlocks;
         private static readonly Func<WKTProgressionProfile, HashSet<string>> s_achievementsOf = p => p.m_achievements;
@@ -15,7 +10,6 @@ namespace WhiteKnuckleTogether {
         private readonly HashSet<string> m_unlocks = new();
         private readonly HashSet<string> m_achievements = new();
         private readonly HashSet<string> m_flags = new();
-        /// <summary>Facility id to (upgrade id to owned).</summary>
         private readonly Dictionary<string, Dictionary<string, bool>> m_upgrades = new();
 
         public int UnlockCount => m_unlocks.Count;
@@ -30,31 +24,23 @@ namespace WhiteKnuckleTogether {
 
         public bool HasFlag(string? name) => name != null && m_flags.Contains(name);
 
-        /// <summary>Whether the facility's upgrade list contains the upgrade, owned or not (mirrors <c>Facility.HasUpgrade</c>).</summary>
         public bool HasUpgrade(string? facilityId, string? upgradeId) =>
             facilityId != null && upgradeId != null && m_upgrades.TryGetValue(facilityId, out var upgrades) &&
             upgrades.ContainsKey(upgradeId);
 
-        /// <summary>Whether the upgrade is present and owned (mirrors <c>FacilityUpgrade.IsOwned</c>).</summary>
         public bool OwnsUpgrade(string? facilityId, string? upgradeId) =>
             facilityId != null && upgradeId != null && m_upgrades.TryGetValue(facilityId, out var upgrades) &&
             upgrades.TryGetValue(upgradeId, out var owned) && owned;
 
-        /// <summary>
-        /// Whether a gamemode gated by <paramref name="unlockAchievement"/> (<c>M_Gamemode.unlockAchievement</c>, empty
-        /// when ungated) is available. The host may only start runs in gamemodes available in the shared profile.
-        /// </summary>
         public bool IsGamemodeUnlocked(string? unlockAchievement) =>
             string.IsNullOrEmpty(unlockAchievement) || HasAchievement(unlockAchievement);
 
-        /// <summary>Ids that are null, empty, or too long, and entries past the limits, are ignored and so read as locked.</summary>
         public void AddUnlock(string? id) => AddBounded(m_unlocks, id);
 
         public void AddAchievement(string? id) => AddBounded(m_achievements, id);
 
         public void AddFlag(string? name) => AddBounded(m_flags, name);
 
-        /// <summary>Adds or updates an upgrade. Adding it again as owned marks it owned, but never the reverse.</summary>
         public void AddUpgrade(string? facilityId, string? upgradeId, bool owned) {
             if (!IsValidId(facilityId) || !IsValidId(upgradeId)) return;
             if (m_upgrades.TryGetValue(facilityId!, out var upgrades) && upgrades.TryGetValue(upgradeId!, out var wasOwned)) {
@@ -90,11 +76,6 @@ namespace WhiteKnuckleTogether {
             UpgradeCount = other.UpgradeCount;
         }
 
-        /// <summary>
-        /// Replaces this profile with what every one of <paramref name="profiles"/> has. An upgrade is present only if
-        /// every profile has it, and owned only if every profile owns it. No profiles means nothing is shared.
-        /// </summary>
-        /// <exception cref="ArgumentException">This profile is one of the inputs, which clearing it would destroy.</exception>
         public void SetToIntersection(IReadOnlyList<WKTProgressionProfile> profiles) {
             for (var i = 0; i < profiles.Count; i++) {
                 if (ReferenceEquals(profiles[i], this))
@@ -130,7 +111,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>The adders enforce every wire limit, so whatever is written here always reads back.</summary>
         public void Write(NetDataWriter writer) {
             WriteSet(writer, m_unlocks);
             WriteSet(writer, m_achievements);
@@ -146,11 +126,6 @@ namespace WhiteKnuckleTogether {
             }
         }
 
-        /// <summary>
-        /// Reads a profile written by <see cref="Write"/> into <paramref name="profile"/> (cleared first). Fails without
-        /// throwing on truncated data, counts above the wire limits, duplicates, or invalid ids. On failure the profile
-        /// is left empty, which shares nothing.
-        /// </summary>
         public static bool TryRead(NetDataReader reader, WKTProgressionProfile profile) {
             profile.Clear();
             if (TryReadSet(reader, profile.m_unlocks) && TryReadSet(reader, profile.m_achievements) &&
@@ -213,7 +188,6 @@ namespace WhiteKnuckleTogether {
             return true;
         }
 
-        /// <summary>Empty ids are malformed since the writer never produces them.</summary>
         private static bool TryReadId(NetDataReader reader, out string id) =>
             WKTReaderUtility.TryGetBoundedString(reader, WKTNetworkConsts.MAX_PROFILE_ID_LENGTH, out id) && id.Length > 0;
     }

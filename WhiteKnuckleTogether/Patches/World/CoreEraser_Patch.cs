@@ -6,15 +6,9 @@ using JetBrains.Annotations;
 using Random = UnityEngine.Random;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The Core's Eraser lights a random handful of its buttons at each stage. In a multiplayer run every step of a stage
-    /// rolls from a state made from the Eraser's key and the stage, so every machine lights the same buttons however often a
-    /// stage was started. Singleplayer keeps the plain random.
-    /// </summary>
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch]
     internal sealed class CoreEraser_Patch {
         private const string c_current_progress = "currentProgress";
-        /// <summary>Made on first use: Harmony builds field accessors only under the game's runtime.</summary>
         private static AccessTools.FieldRef<Sequence_Core_Eraser, int>? s_currentProgress;
         private static readonly ulong s_salt = WKTStableHash.Of("Sequence_Core_Eraser.Progress");
         private static FieldInfo[] s_ownerChain = Array.Empty<FieldInfo>();
@@ -54,7 +48,6 @@ namespace WhiteKnuckleTogether {
             return current as Sequence_Core_Eraser;
         }
 
-        /// <summary>The state machine of <c>Progress</c>'s local <c>Animation</c> coroutine, nested in its closure.</summary>
         private static Type? FindAnimation(Type container) {
             foreach (var nested in container.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)) {
                 if (typeof(IEnumerator).IsAssignableFrom(nested) && nested.Name.Contains("g__Animation")) return nested;

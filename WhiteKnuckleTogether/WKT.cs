@@ -96,7 +96,6 @@ namespace WhiteKnuckleTogether {
         private void OnMainMenuLoaded() {
             Network.EndRun();
             WKTContentSeeding.End();
-            // The menu's StatManager has just reloaded the save from disk, so the run's progression is already discarded.
             WKTProgressionGuard.RollbackAndRelease();
             new GameObject(nameof(WKTMainMenuUI)).AddComponent<WKTMainMenuUI>();
             Network.JoinPendingLobby();
@@ -108,23 +107,17 @@ namespace WhiteKnuckleTogether {
             if (!Network.IsMultiplayerRun) return;
             var run = new GameObject(nameof(WKTRunController));
             run.AddComponent<WKTRunController>();
-            // Reads the controller in Awake, so it must come second.
             run.AddComponent<WKTPlayerSync>();
-            // Reads the player sync in Awake, so it must come after it.
             run.AddComponent<WKTMultiplayerHud>();
             run.AddComponent<WKTVoicePausePanel>();
             run.AddComponent<WKTVoiceHud>();
-            // Reads the player sync in Awake, so it must come after it.
             run.AddComponent<WKTItemStealing>();
             run.AddComponent<WKTGrabAssist>();
             run.AddComponent<WKTPlayerDeaths>();
-            // Nobody comes back in a race.
             if (!Network.Session.IsRace)
                 run.AddComponent<WKTDiskRevives>();
-            // Reads the player sync in Awake, so it must come after it.
             run.AddComponent<WKTSpectator>();
             run.AddComponent<WKTShortcutSync>();
-            // These disable themselves outside synced co-op runs.
             run.AddComponent<WKTWorldSync>();
             run.AddComponent<WKTDoorSync>();
             run.AddComponent<WKTGooSync>();

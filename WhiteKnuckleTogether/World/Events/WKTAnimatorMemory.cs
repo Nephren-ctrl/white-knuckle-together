@@ -3,23 +3,14 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The bools and triggers level scripting set on an animator while it was switched off, put on it once it is on again.
-    /// Unity drops a bool or trigger set on an animator that is not playing, and a level far from a player is switched off on
-    /// their machine, so an event the host applied there for everyone (the giant door into Habitation opening) was lost for
-    /// good on the machines of players who were not near it yet. Bools are kept and set each time it comes back on; a trigger
-    /// is set once. Added to the animator's object in a multiplayer run, only when needed.
-    /// </summary>
     internal sealed class WKTAnimatorMemory : MonoBehaviour {
         private readonly Dictionary<string, bool> m_bools = new();
         private readonly List<string> m_triggers = new();
         private Animator? m_animator;
         private bool m_pending;
 
-        /// <summary>Keeps <paramref name="value"/> for <paramref name="parameter"/> of <paramref name="animator"/>, set once it plays.</summary>
         public static void Remember(Animator animator, string parameter, bool value) => Get(animator).m_bools[parameter] = value;
 
-        /// <summary>Keeps the trigger <paramref name="parameter"/> of <paramref name="animator"/>, set once when it plays.</summary>
         public static void RememberTrigger(Animator animator, string parameter) {
             var memory = Get(animator);
             if (!memory.m_triggers.Contains(parameter))
@@ -37,7 +28,6 @@ namespace WhiteKnuckleTogether {
         [UsedImplicitly]
         private void OnEnable() => m_pending = m_bools.Count > 0 || m_triggers.Count > 0;
 
-        /// <summary>A frame after it is switched on, once the animator plays again.</summary>
         [UsedImplicitly]
         private void Update() {
             if (!m_pending || m_animator == null || !m_animator.isActiveAndEnabled) return;

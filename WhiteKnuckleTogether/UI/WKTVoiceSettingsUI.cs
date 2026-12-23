@@ -7,11 +7,6 @@ using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>
-    /// The voice chat settings, in a "Voice Chat" tab next to the game's Video and Audio tabs: voice chat off entirely, the input
-    /// mode (disabled, push to talk or voice activation), the microphone, a microphone test that plays it back, and the microphone's volume, the
-    /// activation threshold with a live level meter and everyone else's volume. The tab is a copy of the Audio tab, emptied.
-    /// </summary>
     internal static class WKTVoiceSettingsUI {
         private const string c_video_settings = "SettingsParent/Settings Pane/Video Settings";
         private const string c_tab_selector = "Controls Page Tab Selector";
@@ -25,7 +20,6 @@ namespace WhiteKnuckleTogether {
         private const string c_hands_free_warning = "Bluetooth headset mic: opening it drops game audio to phone quality.";
         private const float c_warning_font_scale = 0.55f;
         private static readonly Color s_warningColor = new(1f, 0.55f, 0.4f);
-        /// <summary>Indexed by <see cref="VoiceInputMode"/>.</summary>
         private static readonly string[] s_inputModes = { "Disabled", "Push to Talk", "Voice Activation" };
 
         public static void Add(Transform settingsMenu, WKTConfig config) {
@@ -43,7 +37,6 @@ namespace WhiteKnuckleTogether {
             }
             var dropdown = resolution.gameObject;
             var page = WKTSettingsRowCloner.CloneInert(audioTab.gameObject, c_tab_name);
-            // The copied columns keep their look and layout; their rows go. A third column is not needed.
             for (var i = page.transform.childCount - 1; i >= 0; i--) {
                 var copiedColumn = page.transform.GetChild(i);
                 if (i >= 2) {
@@ -56,7 +49,6 @@ namespace WhiteKnuckleTogether {
             var column = page.transform.GetChild(0);
             var levels = page.transform.GetChild(1);
             WKTSettingsRowCloner.AddHeader(header.gameObject, column, "Voice Chat");
-            // Not speaking is the Disabled input mode; this turns hearing off too.
             WKTSettingsRowCloner.AddToggle(toggle.gameObject, column, WKTSettingsInjector.TOGGLE_LABEL, "Completely Disable Voice Chat",
                 !config.VoiceEnabled.Value, value => config.VoiceEnabled.Value = !value);
             WKTSettingsRowCloner.AddDropdown(dropdown, column, "Input Mode", s_inputModes, (int)config.VoiceInputMode.Value,
@@ -89,17 +81,12 @@ namespace WhiteKnuckleTogether {
         private static string FormatDb(float value) => Mathf.RoundToInt(value) + " dB";
     }
 
-    /// <summary>
-    /// The microphone list, read again each time the settings show it, since microphones come and go. A warning under it shows
-    /// while the picked microphone is a Bluetooth headset's (see <see cref="WKTVoiceRules.IsHandsFreeDevice"/>).
-    /// </summary>
     internal sealed class WKTMicrophoneDropdown : MonoBehaviour {
         public const string DEFAULT_OPTION = "Default";
         public static readonly string[] DefaultOnly = { DEFAULT_OPTION };
         private readonly List<string> m_options = new();
         private TMP_Dropdown m_dropdown = null!;
         private GameObject m_handsFreeWarning = null!;
-        /// <summary>Null until <see cref="Setup"/>, which runs right after the component wakes.</summary>
         private WKTConfig? m_config;
 
         public void Setup(TMP_Dropdown dropdown, WKTConfig config, GameObject handsFreeWarning) {
@@ -134,10 +121,6 @@ namespace WhiteKnuckleTogether {
             m_handsFreeWarning.SetActive(WKTVoiceRules.IsHandsFreeDevice(WKTVoiceCapture.ResolveDevice(m_config!.VoiceInputDevice.Value)));
     }
 
-    /// <summary>
-    /// The microphone test plays the microphone back only while the settings show it. Switching tabs deactivates the tab,
-    /// but closing the settings only makes their canvas group non-interactable, so both end the test.
-    /// </summary>
     internal sealed class WKTMicrophoneTestToggle : MonoBehaviour {
         private Toggle m_toggle = null!;
 
@@ -165,10 +148,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A bar inside the activation threshold slider showing how loud the microphone is right now, so the threshold can be set
-    /// just above the room's noise. Lights up while the microphone would be sent.
-    /// </summary>
     internal sealed class WKTVoiceLevelMeter : MonoBehaviour {
         private static readonly Color s_quiet = new(1f, 1f, 1f, 0.25f);
         private static readonly Color s_open = new(0.4f, 1f, 0.4f, 0.6f);

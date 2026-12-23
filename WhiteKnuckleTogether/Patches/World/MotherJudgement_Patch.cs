@@ -5,7 +5,6 @@ using JetBrains.Annotations;
 using UnityEngine;
 
 namespace WhiteKnuckleTogether {
-    /// <summary>Mother judges the group, not each player on their own machine (see <see cref="WKTMotherJudgement"/>).</summary>
     [HarmonyPatch(typeof(UT_StatChecker), nameof(UT_StatChecker.Check))]
     internal sealed class MotherJudgement_Patch {
         [UsedImplicitly]
@@ -17,10 +16,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// A force mover pulls each player to their own spot around its target in a multiplayer run, so players lifted together,
-    /// like to Mother's platform, do not pile into one another.
-    /// </summary>
     [HarmonyPatch(typeof(UT_PlayerForceMover), "FixedUpdate")]
     internal sealed class ForceMoverOffset_Patch {
         [UsedImplicitly]
@@ -41,10 +36,6 @@ namespace WhiteKnuckleTogether {
         }
     }
 
-    /// <summary>
-    /// Mother's wrath empties the bag of each player it throws on their own machine, never the host's for everyone, and
-    /// spreads what falls out around them instead of dropping it all on one spot.
-    /// </summary>
     [HarmonyPatch(typeof(UT_ItemDumper), nameof(UT_ItemDumper.Dump))]
     internal sealed class ItemDumperSpread_Patch {
         private static readonly List<Item> s_items = new();
@@ -65,7 +56,6 @@ namespace WhiteKnuckleTogether {
                 else
                     s_items.Add(item);
             }
-            // Copied so another dump while this one runs cannot change what is dropped.
             var items = s_items.ToArray();
             s_items.Clear();
             yield return null;
