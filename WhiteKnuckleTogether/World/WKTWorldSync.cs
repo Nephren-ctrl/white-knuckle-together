@@ -800,6 +800,7 @@ namespace WhiteKnuckleTogether {
         }
 
         public void OnLocalKill(GameEntity entity, string? type, Damageable.DamageInfo? info) {
+            if (entity is DEN_Turret) return;
             if (!entity.TryGetComponent<WKTNetIdentity>(out var identity) || identity.Handle == 0 || identity.KillSent) return;
             if (!IsHost && !Authority.IsOwnedHere(identity.Handle)) return;
             identity.KillSent = true;

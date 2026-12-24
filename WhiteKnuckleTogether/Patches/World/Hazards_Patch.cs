@@ -60,6 +60,15 @@ namespace WhiteKnuckleTogether {
         }
     }
 
+    [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(ENV_TickEggSack), nameof(ENV_TickEggSack.Damage))]
+    internal sealed class EggSackBreak_Patch {
+        [UsedImplicitly]
+        private static void Postfix(ENV_TickEggSack __instance, bool __result) {
+            if (__result)
+                WKTWorldSync.Instance?.Hazards.OnEggSackBroken(__instance);
+        }
+    }
+
     [WKTCriticalPatch(WKTPatchCategory.WorldSync), HarmonyPatch(typeof(UT_Damage), nameof(UT_Damage.Kill))]
     internal sealed class OrchidKill_Patch {
         [UsedImplicitly]

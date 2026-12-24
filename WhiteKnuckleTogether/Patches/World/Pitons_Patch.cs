@@ -58,6 +58,7 @@ namespace WhiteKnuckleTogether {
             __state = null;
             var sync = WKTWorldSync.Instance;
             if (sync == null || s_released(__instance) || s_destroyed(__instance) || !PassesTheGamesChecks(__instance, p, hand)) return true;
+            if (!HasStamina(p, hand, __instance.minimumStamina)) return false;
             var handhold = s_handhold(__instance);
             if (handhold == null) return true;
             if (handhold.TryGetComponent<WKTPlacedPiton>(out var marker)) {
@@ -73,7 +74,7 @@ namespace WhiteKnuckleTogether {
         }
 
         private static bool PassesTheGamesChecks(HandholdModule_GrantItemOnRelease grant, ENT_Player player, ENT_Player.Hand hand) {
-            if (hand.GetGripStrength() <= grant.minimumStamina || (grant.minimumTime > 0f && Time.time - s_startTime(grant) < grant.minimumTime)) return false;
+            if (grant.minimumTime > 0f && Time.time - s_startTime(grant) < grant.minimumTime) return false;
             if (player.perks == null || grant.itemAsset == null) return true;
             var tagger = grant.itemAsset.GetTagger();
             foreach (var perk in player.perks) {
@@ -81,6 +82,12 @@ namespace WhiteKnuckleTogether {
                     return false;
             }
             return true;
+        }
+
+        private static bool HasStamina(ENT_Player player, ENT_Player.Hand hand, float minimum) {
+            if (hand.GetGripStrength() <= minimum)
+                player.preGripBrokenStamina?.Invoke(hand);
+            return hand.GetGripStrength() > minimum;
         }
 
         [UsedImplicitly]

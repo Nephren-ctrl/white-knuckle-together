@@ -24,7 +24,8 @@ namespace WhiteKnuckleTogether {
         HandholdTaken,
         PrinterClaim,
         PrinterAnswer,
-        HandholdGranted
+        HandholdGranted,
+        EggSackBreak
     }
 
     internal sealed class WKTHazardSync {
@@ -152,6 +153,11 @@ namespace WhiteKnuckleTogether {
         public void OnFlowerFlash(ENV_Flashflower flower) {
             if (!m_replaying)
                 Broadcast(flower, WKTHazardCall.FlowerFlash, null);
+        }
+
+        public void OnEggSackBroken(ENV_TickEggSack sack) {
+            if (!m_replaying)
+                Broadcast(sack, WKTHazardCall.EggSackBreak, null);
         }
 
         public void OnRecycler(ENV_Recycler recycler, WKTHazardCall call, byte tags = 0) => Broadcast(recycler, call, null, tags);
@@ -342,13 +348,13 @@ namespace WhiteKnuckleTogether {
         }
 
         public void OnHazardCall(WKTPlayer sender, NetDataReader reader) {
-            if (!reader.TryGetULong(out var key) || !reader.TryGetByte(out var callByte) || callByte > (byte)WKTHazardCall.HandholdGranted) return;
+            if (!reader.TryGetULong(out var key) || !reader.TryGetByte(out var callByte) || callByte > (byte)WKTHazardCall.EggSackBreak) return;
             var call = (WKTHazardCall)callByte;
             byte tags = 0;
             if (CarriesByte(call) && !reader.TryGetByte(out tags)) return;
             if (m_sync.IsHost) {
                 if (sender.IsHost || call is not (WKTHazardCall.FlowerFlash or WKTHazardCall.OrchidKill or WKTHazardCall.PrinterPrint or
-                        WKTHazardCall.HandholdTaken or WKTHazardCall.PrinterClaim)) return;
+                        WKTHazardCall.HandholdTaken or WKTHazardCall.PrinterClaim or WKTHazardCall.EggSackBreak)) return;
             }
             else if (!sender.IsHost) return;
             if (call == WKTHazardCall.OrchidKill)
@@ -399,6 +405,9 @@ namespace WhiteKnuckleTogether {
                         break;
                     case WKTHazardCall.OrchidKill when hazard is UT_Damage damage:
                         KillOrchid(damage);
+                        break;
+                    case WKTHazardCall.EggSackBreak when hazard is ENV_TickEggSack sack:
+                        sack.Damage(null);
                         break;
                     case WKTHazardCall.RecyclerRecycle when hazard is ENV_Recycler recycler && !m_sync.IsHost:
                         recycler.recycleEvent.Invoke();
@@ -481,6 +490,7 @@ namespace WhiteKnuckleTogether {
                 WKTHazardCall.DeathwallStart => Object.FindObjectsByType<DEN_DeathwallManager>(FindObjectsInactive.Include, FindObjectsSortMode.None),
                 WKTHazardCall.LightningStrike => Object.FindObjectsByType<ENV_LightningDischarge>(FindObjectsInactive.Include, FindObjectsSortMode.None),
                 WKTHazardCall.OrchidKill => Object.FindObjectsByType<UT_Damage>(FindObjectsInactive.Include, FindObjectsSortMode.None),
+                WKTHazardCall.EggSackBreak => Object.FindObjectsByType<ENV_TickEggSack>(FindObjectsInactive.Include, FindObjectsSortMode.None),
                 WKTHazardCall.RecyclerRecycle or WKTHazardCall.RecyclerCash =>
                     Object.FindObjectsByType<ENV_Recycler>(FindObjectsInactive.Include, FindObjectsSortMode.None),
                 WKTHazardCall.AltarPlace or WKTHazardCall.AltarDeny or WKTHazardCall.AltarReceive or WKTHazardCall.AltarTrade =>
